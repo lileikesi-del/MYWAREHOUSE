@@ -230,6 +230,64 @@ body {
 .mb-snow {
   animation: mb-snowfall linear infinite;
 }
+/* "有你的信！" at the postbox's top-right: brush lettering along a shallow
+   arch; every glyph swells and shrinks in unison — a game-style nudge.
+   Placement and arc come from CALLOUT_GLYPHS in MailboxStage.tsx. */
+.mb-callout {
+  position: absolute;
+  top: 3.5%;
+  right: -5%;
+  z-index: 2;
+  width: 8em;
+  height: 3.2em;
+  font-family: var(--font-hand-zh), "Kaiti SC", "STKaiti", "KaiTi", cursive;
+  font-size: clamp(18px, 6vw, 25px);
+  font-weight: 400;
+  line-height: 1;
+  color: #14110f;
+  /* Long Cang's brush is thin at UI sizes; a hair of stroke keeps it inky black */
+  -webkit-text-stroke: 0.3px currentColor;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transform: rotate(-4deg);
+  transform-origin: 50% 50%;
+}
+.mb-callout-char {
+  position: absolute;
+  left: 50%;
+  top: 1.2em;
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  margin: -0.5em 0 0 -0.5em;
+  will-change: transform;
+}
+.mb-callout-glyph {
+  display: block;
+  transform-origin: 50% 62%;
+  animation: mb-hype 1.5s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+  will-change: transform;
+}
+@keyframes mb-hype {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  32% {
+    transform: translateY(-0.16em) scale(1.36);
+  }
+  56% {
+    transform: translateY(0) scale(1);
+  }
+  68% {
+    transform: translateY(-0.04em) scale(1.1);
+  }
+  80% {
+    transform: translateY(0) scale(1);
+  }
+}
 @keyframes mb-breathe {
   0%,
   100% {
@@ -336,7 +394,8 @@ body {
   .mb-stage .mb-stack,
   .mb-stage .mb-open,
   .mb-stage .mb-glow,
-  .mb-stage .mb-curtain {
+  .mb-stage .mb-curtain,
+  .mb-stage .mb-callout-glyph {
     animation: none;
   }
   .mb-stage[data-phase="fading"] .mb-curtain {

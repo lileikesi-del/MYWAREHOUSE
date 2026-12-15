@@ -35,6 +35,23 @@ const LETTER_AT = { x: 66.5, y: 22 };
 /** The slot, for the glow that spills out when the flap drops. */
 const SLOT_AT = { x: 53.6, y: 40.6 };
 
+/** If the callout text is ever changed again, keep it short: the arc is laid
+ * out for 5 glyphs. "有你的信！" sits on a shallow arch at the postbox's
+ * top-right, each glyph hopping in turn (game-style attention getter). */
+const CALLOUT_TEXT = "有你的信！";
+const CALLOUT_RADIUS_EM = 6;
+const CALLOUT_STEP_DEG = 12.5;
+const CALLOUT_GLYPHS = Array.from(CALLOUT_TEXT).map((char, i, all) => {
+  const angle = (i - (all.length - 1) / 2) * CALLOUT_STEP_DEG;
+  const rad = (angle * Math.PI) / 180;
+  return {
+    char,
+    x: CALLOUT_RADIUS_EM * Math.sin(rad),
+    y: CALLOUT_RADIUS_EM * (1 - Math.cos(rad)),
+    angle,
+  };
+});
+
 /** [left %, top %, fall seconds, delay seconds, radius px]. */
 const SNOW: [number, number, number, number, number][] = [
   [6, 12, 7.5, -2, 2.2],
@@ -102,14 +119,18 @@ export function MailboxStage({ recipientName, onReveal, onDone }: Props) {
           <p className="mx-auto mt-1.5 max-w-[16rem] truncate text-sm text-stone-600">给「{recipientName}」的信</p>
         </div>
 
-        <button
-          type="button"
-          onClick={open}
-          disabled={phase !== "idle"}
-          aria-label={`打开邮箱，取出给${recipientName}的信`}
-          className="mb-stack relative block w-[min(78vw,340px,50dvh)] appearance-none rounded-2xl p-0 outline-none disabled:cursor-default focus-visible:ring-2 focus-visible:ring-stone-300"
-          style={{ aspectRatio: "4 / 5", transformOrigin: `${LETTER_AT.x}% ${LETTER_AT.y}%` }}
+        <div
+          className="relative w-[min(78vw,340px,50dvh)]"
+          style={{ aspectRatio: "4 / 5" }}
         >
+          <button
+            type="button"
+            onClick={open}
+            disabled={phase !== "idle"}
+            aria-label={`打开邮箱，取出给${recipientName}的信`}
+            className="mb-stack absolute inset-0 block h-full w-full appearance-none rounded-2xl p-0 outline-none disabled:cursor-default focus-visible:ring-2 focus-visible:ring-stone-300"
+            style={{ transformOrigin: `${LETTER_AT.x}% ${LETTER_AT.y}%` }}
+          >
           {/* eslint-disable-next-line @next/next/no-img-element -- must paint with the page, before hydration */}
           <img
             className="mb-plate absolute inset-0 h-full w-full object-cover"
@@ -137,7 +158,26 @@ export function MailboxStage({ recipientName, onReveal, onDone }: Props) {
             style={{ left: `${SLOT_AT.x}%`, top: `${SLOT_AT.y}%` }}
             aria-hidden="true"
           />
-        </button>
+          </button>
+
+          {/* "有你的信！" — black brush lettering hopping along a shallow arch
+              at the postbox's top-right; only while the letter is still shut. */}
+          {phase === "idle" && (
+            <div className="mb-callout" aria-hidden="true">
+              {CALLOUT_GLYPHS.map(({ char, x, y, angle }, i) => (
+                <span
+                  key={`${char}-${i}`}
+                  className="mb-callout-char"
+                  style={{
+                    transform: `translate(${x.toFixed(3)}em, ${y.toFixed(3)}em) rotate(${angle.toFixed(2)}deg)`,
+                  }}
+                >
+                  <span className="mb-callout-glyph">{char}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
 
         <p className="min-h-5 text-xs leading-5 text-stone-400">
           {phase === "idle" ? <span className="animate-pulse motion-reduce:animate-none">点一下，打开邮箱</span> : null}
