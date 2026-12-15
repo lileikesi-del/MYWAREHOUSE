@@ -96,7 +96,7 @@ export function LetterViewer({ id }: { id: string }) {
           frame is ready when the mailbox fades. */}
       {(stage !== "card" || !content || (brokeHere && !cardReady)) && (
         <div
-          className={`absolute inset-0 z-10 transition-opacity duration-500 ${envelopeHidden ? "opacity-0" : "opacity-100"}`}
+          className={`absolute inset-0 z-10 ${envelopeHidden ? "opacity-0" : "opacity-100"}`}
         >
           <EnvelopeScene
             mode={stage === "transit" ? "transit" : "open"}

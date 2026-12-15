@@ -151,28 +151,35 @@ body {
 /* ── Recipient postbox (src/components/letter/MailboxStage.tsx) ───────────
    Two drawings, shut and open, that differ only at the flap, the light and
    the letter. Tap → cross-fade to the open drawing (the flap drops, light
-   spills) → the whole drawing zooms about the letter so it flies to the centre
-   and fades, while the 3D envelope underneath fades in (REVEAL_MS in the
-   component matches mb-fly). */
+   spills) → the drawing leans in toward the letter → the screen cuts to black
+   → the 3D envelope is simply there when the black lifts. Timings mirror
+   BLACK_AT / BLACK_IN_MS / BLACK_HOLD_MS / FADE_OUT_MS in the component. */
 .mb-stage {
   /* the drawings' own paper colour, so their edges never show against the page */
   background: #faf6f3;
-  transition: opacity 450ms ease;
 }
+/* Once the cut is fully closed, the stage steps out of the way so the black
+   can lift straight onto the envelope; the drawing is dropped behind the
+   opaque black instead of showing through as it leaves. */
+.mb-stage[data-phase="black"],
 .mb-stage[data-phase="fading"] {
-  opacity: 0;
+  background: transparent;
   pointer-events: none;
+}
+.mb-stage[data-phase="black"] .mb-view,
+.mb-stage[data-phase="fading"] .mb-view {
+  visibility: hidden;
 }
 .mb-stack {
   /* where the letter sits in the drawing */
   transform-origin: 66.5% 22%;
-  will-change: transform, opacity;
+  will-change: transform;
 }
 .mb-stage[data-phase="idle"] .mb-stack {
   animation: mb-breathe 3.8s ease-in-out infinite;
 }
 .mb-stage[data-phase="opening"] .mb-stack {
-  animation: mb-fly 1000ms cubic-bezier(0.55, 0.06, 0.35, 1) both;
+  animation: mb-lean 1050ms cubic-bezier(0.45, 0.05, 0.55, 1) both;
 }
 .mb-plate {
   display: block;
@@ -201,6 +208,25 @@ body {
 .mb-stage[data-phase="opening"] .mb-glow {
   animation: mb-spill 650ms ease-out 60ms both;
 }
+/* The cut itself: a warm near-black, not pure #000, so it belongs to the
+   illustration. Closes over BLACK_AT while the drawing leans in, holds while
+   the component swaps in the envelope, then lifts off it. */
+.mb-curtain {
+  position: absolute;
+  inset: 0;
+  background: #090706;
+  opacity: 0;
+}
+.mb-stage[data-phase="opening"] .mb-curtain {
+  animation: mb-black-in 220ms cubic-bezier(0.45, 0, 0.9, 0.55) 1050ms both;
+}
+.mb-stage[data-phase="black"] .mb-curtain {
+  opacity: 1;
+}
+.mb-stage[data-phase="fading"] .mb-curtain {
+  opacity: 0;
+  transition: opacity 650ms cubic-bezier(0.4, 0, 0.2, 1);
+}
 .mb-snow {
   animation: mb-snowfall linear infinite;
 }
@@ -221,21 +247,25 @@ body {
     opacity: 1;
   }
 }
-/* Holds while the flap drops, then carries the letter (at 66.5%, 22% of the
-   drawing) to the middle of the screen: the zoom turns about that point and the
-   move is centre minus that point. */
-@keyframes mb-fly {
+/* Holds while the flap drops, then leans in toward the letter (at 66.5%, 22%
+   of the drawing) so it drifts to the middle just as the black closes: the
+   zoom turns about that point and the move is centre minus that point. The
+   drawing is never faded here; the black does the cutting. */
+@keyframes mb-lean {
   0%,
-  30% {
+  34% {
     transform: translate(0, 0) scale(1);
-    opacity: 1;
-  }
-  62% {
-    opacity: 1;
   }
   100% {
-    transform: translate(-16.5%, 28%) scale(3);
+    transform: translate(-16.5%, 28%) scale(2.1);
+  }
+}
+@keyframes mb-black-in {
+  from {
     opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 @keyframes mb-spill {
@@ -300,16 +330,17 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mb-stage {
-    transition: none;
-  }
   .mb-snow,
   .seal-ring-pulse,
   .hint-bump,
   .mb-stage .mb-stack,
   .mb-stage .mb-open,
-  .mb-stage .mb-glow {
+  .mb-stage .mb-glow,
+  .mb-stage .mb-curtain {
     animation: none;
+  }
+  .mb-stage[data-phase="fading"] .mb-curtain {
+    transition: none;
   }
 }
 
