@@ -136,14 +136,24 @@ export function sealPose(time: number): EnvelopePose {
   return { phase, envelope: { y: envY }, card, flapFold: fold, camera };
 }
 
-export const OPEN_TIMELINE_S = 4.4;
+/**
+ * A beat of stillness after the seal cracks: the card sits behind the first
+ * lifted corner for a moment, so breaking the seal reads as its own step
+ * instead of the card sliding out at once.
+ */
+export const OPEN_HOLD_S = 0.6;
+/** The hold plus the original 4.4 s of unfolding, sliding out and leaving. */
+export const OPEN_TIMELINE_S = OPEN_HOLD_S + 4.4;
 
 export function openPose(time: number): EnvelopePose {
   const t = Math.min(time, OPEN_TIMELINE_S);
-  const back = ease(seg(t, 0, 1.0));
-  const unfold = ease(seg(t, 0.3, 1.4));
-  const out = ease(seg(t, 1.5, 3.1));
-  const leave = ease(seg(t, 3.1, OPEN_TIMELINE_S));
+  // The part of the sequence after the hold.
+  const u = Math.max(0, t - OPEN_HOLD_S);
+  const end = OPEN_TIMELINE_S - OPEN_HOLD_S;
+  const back = ease(seg(u, 0, 1.0));
+  const unfold = ease(seg(u, 0.3, 1.4));
+  const out = ease(seg(u, 1.5, 3.1));
+  const leave = ease(seg(u, 3.1, end));
 
   const envY = mix(0, ENV_AWAY_Y, leave);
   const localY = mix(CARD_IN_Y, HOVER_Y, out);
@@ -160,9 +170,9 @@ export function openPose(time: number): EnvelopePose {
   }
 
   let camera = mixCam(ON_SEAL, ON_ENVELOPE, back);
-  camera = mixCam(camera, WIDE, ease(seg(t, 1.5, 3.1)));
+  camera = mixCam(camera, WIDE, ease(seg(u, 1.5, 3.1)));
   camera = mixCam(camera, HEAD_ON, leave);
 
-  const phase: EnvelopePhase = t >= OPEN_TIMELINE_S ? "done" : t >= 3.1 ? "leave" : t >= 1.5 ? "out" : "unfold";
+  const phase: EnvelopePhase = t >= OPEN_TIMELINE_S ? "done" : u >= 3.1 ? "leave" : u >= 1.5 ? "out" : "unfold";
   return { phase, envelope: { y: envY }, card, flapFold: 1 - unfold, camera };
 }

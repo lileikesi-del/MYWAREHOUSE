@@ -12,6 +12,7 @@ import { hideChristmasLoading } from "@/lib/loadingVeil";
 import type { PublicLetter } from "@/lib/letter/model";
 import { shouldRecordOpening, viewerStage } from "@/lib/letter/viewer";
 import { useLetterMusic } from "./useLetterMusic";
+import { MailboxStage } from "./MailboxStage";
 
 /** Longest wait we arm a timer for; beyond it the page simply asks on reload. */
 const MAX_TIMER_MS = 24 * 3600_000;
@@ -33,6 +34,12 @@ export function LetterViewer({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   /** The card has drawn itself under the envelope: the envelope can go. */
   const [cardReady, setCardReady] = useState(false);
+  /**
+   * The recipient's mailbox step before the envelope: waiting (mailbox up, real
+   * envelope hidden underneath) → revealing (mailbox fading, envelope fading in)
+   * → done. Only for a freshly delivered, not-yet-opened letter.
+   */
+  const [mailbox, setMailbox] = useState<"waiting" | "revealing" | "done">("waiting");
   const music = useLetterMusic(letter?.content?.audioUrl);
 
   const load = useCallback(() => {
@@ -76,13 +83,21 @@ export function LetterViewer({ id }: { id: string }) {
   if (stage === "recalled") return <Notice title="这封信被寄件人收回了" body="也许他们想再写得好一点。" />;
 
   const content = letter.content;
+  // Freshly delivered: the recipient first takes the letter out of the mailbox.
+  // (Transit already has its own envelope; an earlier visit goes to the card.)
+  const mailboxUp = stage === "sealed" && mailbox !== "done";
+  const envelopeHidden = mailboxUp && mailbox === "waiting";
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-[#fbfaf9] select-none">
       {/* The envelope: until the seal is broken, and right after breaking it until the
           card underneath has drawn. A letter opened on an earlier visit goes straight to
-          the card (the loading veil covers its first moment), with no envelope first. */}
+          the card (the loading veil covers its first moment), with no envelope first.
+          While the mailbox is up, the envelope mounts unseen underneath so its first
+          frame is ready when the mailbox fades. */}
       {(stage !== "card" || !content || (brokeHere && !cardReady)) && (
-        <div className="absolute inset-0 z-10">
+        <div
+          className={`absolute inset-0 z-10 transition-opacity duration-500 ${envelopeHidden ? "opacity-0" : "opacity-100"}`}
+        >
           <EnvelopeScene
             mode={stage === "transit" ? "transit" : "open"}
             envelopeColor={letter.envelopeColor}
@@ -97,6 +112,15 @@ export function LetterViewer({ id }: { id: string }) {
             onFirstFrame={hideChristmasLoading}
           />
         </div>
+      )}
+      {mailboxUp && (
+        <MailboxStage
+          recipientName={letter.recipientName}
+          envelopeColor={letter.envelopeColor}
+          seal={letter.seal}
+          onReveal={() => setMailbox("revealing")}
+          onDone={() => setMailbox("done")}
+        />
       )}
       {stage === "card" && content && (
         <>

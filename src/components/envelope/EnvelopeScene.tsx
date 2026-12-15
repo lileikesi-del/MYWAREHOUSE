@@ -24,6 +24,7 @@ import {
   createStudioRenderer,
 } from "@/lib/studio";
 import { changeGate } from "@/lib/envelope/changeGate";
+import { isSealHit } from "@/lib/envelope/sealHit";
 
 export type { EnvelopeMode };
 
@@ -128,8 +129,12 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
   const press = useRef<(kind: "down" | "up") => void>(() => {});
   const callbacks = useRef({ onSealed, onBreak, onOpened, onFirstFrame });
   callbacks.current = { onSealed, onBreak, onOpened, onFirstFrame };
-  const [ring, setRing] = useState<{ x: number; y: number; r: number; p: number } | null>(null);
+  const [ring, setRing] = useState<{ x: number; y: number; r: number; p: number; pulse: boolean } | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  // Counts taps that landed off the seal, so the hint can nudge (key + class).
+  const [misses, setMisses] = useState(0);
+  // Seal ring on screen, written every frame and read when a tap lands.
+  const sealHit = useRef({ x: 0, y: 0, r: 0 });
   // Read once: the same envelope stays mounted from 封装 into 寄出, and sealing
   // it must not restart it.
   const startSealedAtMount = useRef(startSealed);
@@ -137,6 +142,7 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
   useEffect(() => {
     const el = host.current;
     if (!el) return;
+    sealHit.current = { x: 0, y: 0, r: 0 };
     const reduced = reducedMotion();
 
     const renderer = createStudioRenderer();
@@ -316,12 +322,36 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
       envelope.group.localToWorld(spot);
       const p = spot.clone().project(camera);
       const edge = spot.clone().add(new THREE.Vector3(0.36, 0, 0)).project(camera);
+      const round = (n: number) => Math.round(n * 10) / 10;
+      const rx = round(((p.x + 1) / 2) * rect.width);
+      const ry = round(((1 - p.y) / 2) * rect.height);
+      const rr = round(Math.abs(edge.x - p.x) * rect.width * 0.5);
+      sealHit.current = { x: rx, y: ry, r: rr };
       const pressing = sealState.stage === "pressing";
-      setRing(
+      // Recipient: a soft pulsing ring marks the wax as the one thing to tap.
+      const inviting = mode === "open" && sealState.stage === "sealed";
+      const nextRing =
         mode === "seal" && ready && (sealState.stage === "idle" || pressing)
-          ? { x: ((p.x + 1) / 2) * rect.width, y: ((1 - p.y) / 2) * rect.height, r: Math.abs(edge.x - p.x) * rect.width * 0.5, p: v.press }
-          : null,
-      );
+          ? { x: rx, y: ry, r: rr, p: Math.round(v.press * 100) / 100, pulse: false }
+          : inviting
+            ? { x: rx, y: ry, r: rr, p: 0, pulse: true }
+            : null;
+      // Only re-render when something actually moved (the open envelope can
+      // sit still for seconds; writing state every frame would churn it).
+      setRing((prev) => {
+        if (!nextRing) return prev === null ? prev : null;
+        if (
+          prev &&
+          prev.pulse === nextRing.pulse &&
+          prev.p === nextRing.p &&
+          prev.x === nextRing.x &&
+          prev.y === nextRing.y &&
+          prev.r === nextRing.r
+        ) {
+          return prev;
+        }
+        return nextRing;
+      });
       const nextHint = envelopeHint({ mode, stage: sealState.stage, ready, deliverLabel });
       if (nextHint !== lastHint) {
         lastHint = nextHint;
@@ -350,6 +380,15 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
       ref={host}
       className="relative h-full w-full touch-none select-none"
       onPointerDown={(e) => {
+        // The recipient breaks the seal on purpose: only a tap on the wax (with
+        // a generous halo) counts. Anywhere else only nudges the hint.
+        if (mode === "open" && host.current) {
+          const box = host.current.getBoundingClientRect();
+          if (!isSealHit({ x: e.clientX, y: e.clientY }, box, sealHit.current)) {
+            setMisses((n) => n + 1);
+            return;
+          }
+        }
         e.currentTarget.setPointerCapture(e.pointerId);
         press.current("down");
       }}
@@ -357,7 +396,10 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
       onPointerCancel={() => press.current("up")}
     >
       {ring && (
-        <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <svg
+          className={`pointer-events-none absolute inset-0 h-full w-full${ring.pulse ? " seal-ring-pulse" : ""}`}
+          aria-hidden
+        >
           <circle cx={ring.x} cy={ring.y} r={ring.r} fill="none" stroke="#1c1917" strokeOpacity={0.12} strokeWidth={3} />
           <circle
             cx={ring.x}
@@ -373,7 +415,12 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
         </svg>
       )}
       {hint && (
-        <p className="pointer-events-none absolute inset-x-0 bottom-8 text-center text-sm text-stone-500" role="status">
+        <p
+          // A fresh key replays the nudge each time a tap misses the seal.
+          key={misses}
+          className={`pointer-events-none absolute inset-x-0 bottom-8 text-center text-sm text-stone-500${misses ? " hint-bump" : ""}`}
+          role="status"
+        >
           {hint}
         </p>
       )}

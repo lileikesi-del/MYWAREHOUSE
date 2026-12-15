@@ -4,6 +4,7 @@ import {
   CARD_REST,
   CARD_SLOT_Z,
   ENV_H,
+  OPEN_HOLD_S,
   OPEN_TIMELINE_S,
   POCKET_MOUTH_Y,
   SEAL_TIMELINE_S,
@@ -78,6 +79,15 @@ describe("openPose: the recipient's sequence", () => {
     expect(p.camera).toEqual({ lookY: 0, distance: 1, oblique: 0 });
     expect(envelopeOffscreen(p)).toBe(true);
     expect(p.phase).toBe("done");
+  });
+
+  it("holds a beat on the freshly cracked seal before the flap starts to lift", () => {
+    const held = openPose(OPEN_HOLD_S * 0.5);
+    expect(held.flapFold).toBe(1);
+    expect(held.card).toEqual(openPose(0).card);
+    expect(held.camera).toEqual(openPose(0).camera);
+    // Once the hold is over the flap is on its way open.
+    expect(openPose(OPEN_HOLD_S + 1.0).flapFold).toBeLessThan(0.5);
   });
 
   it("opens the flap before the card moves, and lifts the card out of the pocket before it leaves", () => {
