@@ -39,8 +39,8 @@ const SLOT_AT = { x: 53.6, y: 40.6 };
  * out for 5 glyphs. "有你的信！" sits on a shallow arch at the postbox's
  * top-right, each glyph hopping in turn (game-style attention getter). */
 const CALLOUT_TEXT = "有你的信！";
-const CALLOUT_RADIUS_EM = 6;
-const CALLOUT_STEP_DEG = 12.5;
+const CALLOUT_RADIUS_EM = 6.4;
+const CALLOUT_STEP_DEG = 14;
 const CALLOUT_GLYPHS = Array.from(CALLOUT_TEXT).map((char, i, all) => {
   const angle = (i - (all.length - 1) / 2) * CALLOUT_STEP_DEG;
   const rad = (angle * Math.PI) / 180;
