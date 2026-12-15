@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { EngagementTracker } from "@/components/EngagementTracker";
+import { SiteFooter } from "@/components/SiteFooter";
 import { STATS_PATH, TRACKED_DOMAIN, UMAMI_WEBSITE_ID } from "@/lib/analytics/umamiProxy";
 import "./globals.css";
 // Fonts (Inter, Caveat, Long Cang) are vendored as woff2 under public/fonts and
@@ -54,6 +55,8 @@ export default function RootLayout({
           </div>
         </div>
         {children}
+        {/* 工信部备案号 (mainland deployment only), see the component's comment. */}
+        <SiteFooter />
         {/* Umami analytics through our own domain (lib/analytics/umamiProxy.ts);
             injected only when a website id is configured. data-domains keeps
             local dev and previews out of the numbers. */}
