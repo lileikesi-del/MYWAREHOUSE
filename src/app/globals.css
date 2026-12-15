@@ -148,123 +148,107 @@ body {
   animation: snow-fall linear infinite;
 }
 
-/* ── Recipient mailbox (src/components/letter/MailboxStage.tsx) ───────────
-   The recipient takes their letter out of a little mailbox before meeting
-   the 3D envelope: tap → door folds down → envelope rises out and flies at
-   the viewer (TAKE_MS in the component matches mb-take). */
+/* ── Recipient postbox (src/components/letter/MailboxStage.tsx) ───────────
+   Two drawings, shut and open, that differ only at the flap, the light and
+   the letter. Tap → cross-fade to the open drawing (the flap drops, light
+   spills) → the whole drawing zooms about the letter so it flies to the centre
+   and fades, while the 3D envelope underneath fades in (REVEAL_MS in the
+   component matches mb-fly). */
 .mb-stage {
+  /* the drawings' own paper colour, so their edges never show against the page */
+  background: #faf6f3;
   transition: opacity 450ms ease;
 }
 .mb-stage[data-phase="fading"] {
   opacity: 0;
   pointer-events: none;
 }
-.mb-box,
-.mb-flag,
-.mb-door,
-.mb-letter {
-  transform-box: fill-box;
+.mb-stack {
+  /* where the letter sits in the drawing */
+  transform-origin: 66.5% 22%;
+  will-change: transform, opacity;
 }
-.mb-box {
-  transform-origin: 50% 100%;
+.mb-stage[data-phase="idle"] .mb-stack {
+  animation: mb-breathe 3.8s ease-in-out infinite;
 }
-.mb-stage[data-phase="opening"] .mb-box {
-  animation: mb-nudge 600ms ease both;
+.mb-stage[data-phase="opening"] .mb-stack {
+  animation: mb-fly 1000ms cubic-bezier(0.55, 0.06, 0.35, 1) both;
 }
-.mb-flag {
-  transform-box: view-box;
-  transform-origin: 251px 268px;
-  transition: transform 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+.mb-plate {
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
 }
-.mb-stage[data-phase="opening"] .mb-flag {
-  transform: rotate(-26deg);
-}
-.mb-door {
-  transform-origin: 50% 100%;
-  transition:
-    transform 360ms cubic-bezier(0.4, 0, 0.2, 1) 80ms,
-    opacity 300ms ease 140ms;
-}
-.mb-stage[data-phase="opening"] .mb-door {
-  transform: translateY(5px) scaleY(0.1);
+.mb-open {
   opacity: 0;
 }
-.mb-letter {
-  transform-origin: 50% 50%;
+.mb-stage[data-phase="opening"] .mb-open {
+  animation: mb-dissolve-in 240ms ease-out both;
 }
-.mb-stage[data-phase="idle"] .mb-letter {
-  animation: mb-peek 3.4s ease-in-out infinite;
-}
-.mb-stage[data-phase="opening"] .mb-letter {
-  animation: mb-take 1300ms cubic-bezier(0.3, 0.7, 0.2, 1) 260ms both;
-}
-.mb-burst circle {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
+/* Light spilling from the slot as the flap drops. */
+.mb-glow {
+  width: 34%;
+  aspect-ratio: 1;
   opacity: 0;
+  transform: translate(-50%, -50%) scale(0.3);
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 236, 190, 0.95),
+    rgba(255, 226, 160, 0.5) 45%,
+    rgba(255, 226, 160, 0) 100%
+  );
 }
-.mb-stage[data-phase="opening"] .mb-burst circle {
-  animation: mb-burst 900ms ease-out 200ms both;
-}
-.mb-twinkle {
-  animation: mb-twinkle 2.8s ease-in-out infinite;
+.mb-stage[data-phase="opening"] .mb-glow {
+  animation: mb-spill 650ms ease-out 60ms both;
 }
 .mb-snow {
   animation: mb-snowfall linear infinite;
 }
-@keyframes mb-peek {
+@keyframes mb-breathe {
   0%,
   100% {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-1.5px);
+    transform: translateY(-5px);
   }
 }
-@keyframes mb-nudge {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  25% {
-    transform: rotate(-1.4deg);
-  }
-  65% {
-    transform: rotate(1deg);
-  }
-}
-@keyframes mb-take {
-  0% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
-  }
-  30% {
-    transform: translate(0, -58px) rotate(-5deg) scale(1.05);
-  }
-  55% {
-    transform: translate(0, -72px) rotate(3deg) scale(1.25);
-  }
-  100% {
-    transform: translate(0, -80px) rotate(0deg) scale(2.7);
+@keyframes mb-dissolve-in {
+  from {
     opacity: 0;
   }
-}
-@keyframes mb-burst {
-  0% {
-    opacity: 0.85;
-    transform: scale(0.35);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-@keyframes mb-twinkle {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  45% {
+  to {
     opacity: 1;
+  }
+}
+/* Holds while the flap drops, then carries the letter (at 66.5%, 22% of the
+   drawing) to the middle of the screen: the zoom turns about that point and the
+   move is centre minus that point. */
+@keyframes mb-fly {
+  0%,
+  30% {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  62% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-16.5%, 28%) scale(3);
+    opacity: 0;
+  }
+}
+@keyframes mb-spill {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4);
   }
 }
 @keyframes mb-snowfall {
@@ -316,21 +300,15 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mb-stage,
-  .mb-door,
-  .mb-flag {
+  .mb-stage {
     transition: none;
   }
-  .mb-stage .mb-letter,
-  .mb-twinkle,
   .mb-snow,
   .seal-ring-pulse,
-  .hint-bump {
-    animation: none;
-  }
-  .mb-stage[data-phase="opening"] .mb-box,
-  .mb-stage[data-phase="opening"] .mb-letter,
-  .mb-stage[data-phase="opening"] .mb-burst circle {
+  .hint-bump,
+  .mb-stage .mb-stack,
+  .mb-stage .mb-open,
+  .mb-stage .mb-glow {
     animation: none;
   }
 }

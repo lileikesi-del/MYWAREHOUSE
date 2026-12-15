@@ -116,8 +116,6 @@ export function LetterViewer({ id }: { id: string }) {
       {mailboxUp && (
         <MailboxStage
           recipientName={letter.recipientName}
-          envelopeColor={letter.envelopeColor}
-          seal={letter.seal}
           onReveal={() => setMailbox("revealing")}
           onDone={() => setMailbox("done")}
         />
