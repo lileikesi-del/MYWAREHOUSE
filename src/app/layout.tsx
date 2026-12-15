@@ -11,9 +11,11 @@ import "./globals.css";
 import "./fonts.css";
 
 export const metadata: Metadata = {
-  title: "Christmas Cards — 制作与分享你的圣诞贺卡",
+  // Must match the ICP filing's 网站名称 verbatim (抽查项; also the <title> the
+  // 管局 compares against). See deploy/aliyun/README.md.
+  title: "生活小站",
   description:
-    "挑选圣诞插画卡片、写下专属祝福、上传一首歌，生成链接分享给重要的人。",
+    "挑选冬日插画卡片、写下专属祝福、上传一首歌，生成链接分享给重要的人。",
 };
 
 export default function RootLayout({
@@ -33,7 +35,7 @@ export default function RootLayout({
           className="site-loading"
           role="status"
           aria-live="polite"
-          aria-label="圣诞贺卡加载中"
+          aria-label="页面加载中"
         >
           <div className="loading-inner">
             {/* eslint-disable-next-line @next/next/no-img-element -- in the veil, must not wait on hydration */}
@@ -45,8 +47,8 @@ export default function RootLayout({
               height={240}
               fetchPriority="high"
             />
-            <h1 className="loading-brand">Christmas Cards</h1>
-            <p className="loading-message">A little Christmas magic is on its way...</p>
+            <h1 className="loading-brand">生活小站</h1>
+            <p className="loading-message">正在为你准备一点冬日的心意…</p>
             <div className="loading-dots" aria-hidden="true">
               <i />
               <i />
