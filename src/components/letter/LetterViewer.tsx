@@ -13,6 +13,7 @@ import type { PublicLetter } from "@/lib/letter/model";
 import { shouldRecordOpening, viewerStage } from "@/lib/letter/viewer";
 import { useLetterMusic } from "./useLetterMusic";
 import { MailboxStage } from "./MailboxStage";
+import { LetterBackdrop } from "./LetterBackdrop";
 
 /** Longest wait we arm a timer for; beyond it the page simply asks on reload. */
 const MAX_TIMER_MS = 24 * 3600_000;
@@ -119,6 +120,12 @@ export function LetterViewer({ id }: { id: string }) {
           onReveal={() => setMailbox("revealing")}
           onDone={() => setMailbox("done")}
         />
+      )}
+      {stage === "card" && content && (
+        // Behind the card (the WebGL sweep is opaque): a wash of the card's own
+        // template colour, paper vignette and sparse snow/gold dust, blooming
+        // in as soon as the card has drawn its first frame.
+        <LetterBackdrop templateId={content.templateId} on={cardReady} />
       )}
       {stage === "card" && content && (
         <>

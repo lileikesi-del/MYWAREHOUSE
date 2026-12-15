@@ -412,3 +412,128 @@ body {
     transform: translateY(0);
   }
 }
+
+/* ── Received-card backdrop (src/components/letter/LetterBackdrop.tsx) ─────
+   Fills the studio sweep behind an opened card: ① the template's own colour
+   washing in from the edges (kept clear where the card sits), ② a warm paper
+   vignette with a whisper of grain, ③ sparse snow drifting down and gold dust
+   rising. Fades in once the card has drawn its first frame; z-5 keeps the
+   envelope (z-10), controls (z-20) and mailbox (z-60) on top. */
+.lb-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1600ms ease;
+}
+.lb-stage[data-on="true"] {
+  opacity: 1;
+}
+.lb-wash,
+.lb-vignette,
+.lb-grain,
+.lb-motes {
+  position: absolute;
+  inset: 0;
+}
+/* ① Two soft radial washes of the card's accent: transparent over the card,
+   deepening towards the frame. */
+.lb-wash {
+  background:
+    radial-gradient(74% 66% at 50% 44%, transparent 40%, var(--lb-wash-1) 85%, var(--lb-wash-2) 100%),
+    radial-gradient(115% 105% at 50% 46%, transparent 46%, var(--lb-wash-3) 76%, var(--lb-wash-2) 100%);
+}
+/* ② Warm falloff towards the corners, like light dropping off old paper. */
+.lb-vignette {
+  background: radial-gradient(
+    118% 100% at 50% 42%,
+    transparent 48%,
+    rgba(58, 38, 22, 0.1) 78%,
+    rgba(48, 30, 16, 0.27) 100%
+  );
+}
+/* ② A whisper of paper tooth over the whole sweep. */
+.lb-grain {
+  opacity: 0.26;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+.lb-motes {
+  overflow: hidden;
+}
+/* ③ Fine snow and gold dust; layout and timings come from lib/letter/backdrop.ts. */
+.lb-snow,
+.lb-dust {
+  position: absolute;
+  top: 0;
+  border-radius: 50%;
+  will-change: transform, opacity;
+}
+.lb-snow {
+  background: radial-gradient(
+    circle at 50% 50%,
+    #ffffff 0%,
+    #ffffff 38%,
+    rgba(206, 196, 182, 0.55) 64%,
+    rgba(206, 196, 182, 0) 100%
+  );
+  animation: lb-fall var(--lb-dur, 22s) linear var(--lb-delay, 0s) infinite;
+}
+.lb-dust {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(240, 192, 102, 0.95) 0%,
+    rgba(226, 168, 74, 0.5) 45%,
+    rgba(226, 168, 74, 0) 100%
+  );
+  animation: lb-rise var(--lb-dur, 18s) ease-in-out var(--lb-delay, 0s) infinite;
+}
+@keyframes lb-fall {
+  0% {
+    transform: translate3d(0, -8vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--lb-op, 0.5);
+  }
+  82% {
+    opacity: var(--lb-op, 0.5);
+  }
+  100% {
+    transform: translate3d(var(--lb-drift, 16px), 108vh, 0);
+    opacity: 0;
+  }
+}
+@keyframes lb-rise {
+  0% {
+    transform: translate3d(0, 106vh, 0) scale(0.8);
+    opacity: 0;
+  }
+  18% {
+    opacity: var(--lb-op, 0.7);
+  }
+  50% {
+    transform: translate3d(var(--lb-drift, 12px), 52vh, 0) scale(1.15);
+    opacity: calc(var(--lb-op, 0.7) * 0.55);
+  }
+  82% {
+    opacity: var(--lb-op, 0.7);
+  }
+  100% {
+    transform: translate3d(0, -6vh, 0) scale(0.85);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-stage {
+    transition: none;
+  }
+  .lb-snow,
+  .lb-dust {
+    animation: none;
+    opacity: 0;
+  }
+}
