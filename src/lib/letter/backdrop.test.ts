@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { backdropMotes, hexToRgba } from "./backdrop";
+import {
+  advanceField,
+  createBackdropField,
+  DUST_COUNT,
+  dustTwinkle,
+  dustX,
+  FLAKE_COUNTS,
+  flakeX,
+  hexToRgba,
+  wrap01,
+  type BackdropField,
+  type SnowLayer,
+} from "./backdrop";
 
 describe("hexToRgba", () => {
   it("expands 6-digit and 3-digit hex with the given alpha", () => {
@@ -14,36 +26,92 @@ describe("hexToRgba", () => {
   });
 });
 
-describe("backdropMotes", () => {
-  it("is deterministic: the server and client render the same sky", () => {
-    expect(backdropMotes()).toEqual(backdropMotes());
-    expect(backdropMotes(1)).not.toEqual(backdropMotes(2));
+describe("wrap01", () => {
+  it("keeps fractions inside [0, 1) for negatives and large values", () => {
+    expect(wrap01(0.25)).toBe(0.25);
+    expect(wrap01(-0.25)).toBe(0.75);
+    expect(wrap01(2.75)).toBe(0.75);
+    expect(wrap01(1)).toBe(0);
+  });
+});
+
+describe("createBackdropField", () => {
+  it("is deterministic: the same seed gives the same snowfall", () => {
+    expect(createBackdropField()).toEqual(createBackdropField());
+    expect(createBackdropField(1)).not.toEqual(createBackdropField(2));
   });
 
-  it("mixes a sparse fall of snow with rising gold dust, all in range", () => {
-    const motes = backdropMotes();
-    expect(motes.filter((m) => m.kind === "snow")).toHaveLength(18);
-    expect(motes.filter((m) => m.kind === "dust")).toHaveLength(14);
-    for (const m of motes) {
-      expect(m.left).toBeGreaterThanOrEqual(0);
-      expect(m.left).toBeLessThan(100);
+  it("lays out three depth layers of flakes plus rising gold dust", () => {
+    const field = createBackdropField();
+    for (const layer of ["far", "mid", "near"] as SnowLayer[]) {
+      expect(field.flakes.filter((f) => f.layer === layer)).toHaveLength(FLAKE_COUNTS[layer]);
+    }
+    expect(field.dust).toHaveLength(DUST_COUNT);
+    for (const f of field.flakes) {
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(f.x).toBeLessThan(1);
+      expect(f.y).toBeGreaterThanOrEqual(0);
+      expect(f.y).toBeLessThan(1);
+      expect(f.fall).toBeGreaterThan(0);
+      expect(f.size).toBeGreaterThan(1);
+      expect(f.size).toBeLessThanOrEqual(16);
+      expect(f.opacity).toBeGreaterThan(0.3);
+      expect(f.opacity).toBeLessThanOrEqual(0.95);
+    }
+    for (const m of field.dust) {
+      expect(m.rise).toBeGreaterThan(0);
       expect(m.size).toBeGreaterThan(1);
-      expect(m.size).toBeLessThanOrEqual(8);
-      expect(m.duration).toBeGreaterThanOrEqual(14);
-      expect(m.duration).toBeLessThanOrEqual(34);
-      expect(m.delay).toBeLessThanOrEqual(0);
-      expect(m.delay).toBeGreaterThanOrEqual(-34);
-      expect(Math.abs(m.drift)).toBeLessThanOrEqual(24);
-      expect(m.opacity).toBeGreaterThan(0.25);
-      expect(m.opacity).toBeLessThanOrEqual(0.86);
+      expect(m.opacity).toBeGreaterThan(0.3);
     }
   });
 
-  it("keeps the snow slower than the dust on average, so the scene breathes", () => {
-    const avg = (kind: "snow" | "dust") => {
-      const list = backdropMotes().filter((m) => m.kind === kind);
-      return list.reduce((sum, m) => sum + m.duration, 0) / list.length;
+  it("makes nearer flakes bigger and faster than far ones, so it reads as depth", () => {
+    const avg = (layer: SnowLayer, key: "size" | "fall" | "sway") => {
+      const list = createBackdropField().flakes.filter((f) => f.layer === layer);
+      return list.reduce((sum, f) => sum + f[key], 0) / list.length;
     };
-    expect(avg("snow")).toBeGreaterThan(avg("dust"));
+    expect(avg("near", "size")).toBeGreaterThan(avg("mid", "size"));
+    expect(avg("mid", "size")).toBeGreaterThan(avg("far", "size"));
+    expect(avg("near", "fall")).toBeGreaterThan(avg("mid", "fall"));
+    expect(avg("mid", "fall")).toBeGreaterThan(avg("far", "fall"));
+    expect(avg("near", "sway")).toBeGreaterThan(avg("far", "sway"));
+  });
+});
+
+describe("advanceField", () => {
+  it("lets snow fall and wind drift it, wraps at the edges, keeps it in range", () => {
+    const field = createBackdropField();
+    const flake = field.flakes[0];
+    const startY = flake.y;
+    const startX = flake.x;
+    advanceField(field, 1);
+    expect(flake.y).toBe(wrap01(startY + flake.fall));
+    expect(flake.x).toBe(wrap01(startX + flake.wind));
+    for (let i = 0; i < 600; i += 1) advanceField(field, 0.1);
+    for (const f of field.flakes) {
+      expect(f.y).toBeGreaterThanOrEqual(0);
+      expect(f.y).toBeLessThan(1);
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(f.x).toBeLessThan(1);
+    }
+  });
+
+  it("lets dust rise (y wraps downwards) and keeps sway/twinkle bounded", () => {
+    const field: BackdropField = createBackdropField();
+    const mote = field.dust[0];
+    const startY = mote.y;
+    advanceField(field, 1);
+    expect(mote.y).toBe(wrap01(startY - mote.rise));
+
+    for (let i = 0; i < 80; i += 1) {
+      const t = i * 0.25;
+      expect(flakeX(field.flakes[10], t)).toBeGreaterThanOrEqual(0);
+      expect(flakeX(field.flakes[10], t)).toBeLessThan(1);
+      expect(dustX(mote, t)).toBeGreaterThanOrEqual(0);
+      expect(dustX(mote, t)).toBeLessThan(1);
+      const twinkle = dustTwinkle(mote, t);
+      expect(twinkle).toBeGreaterThanOrEqual(0.25);
+      expect(twinkle).toBeLessThanOrEqual(1);
+    }
   });
 });
