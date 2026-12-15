@@ -24,9 +24,9 @@ export const SFX_FILES = {
 export type SfxName = keyof typeof SFX_FILES;
 
 const VOLUMES: Record<SfxName, number> = {
-  open: 0.9,
-  close: 0.9,
-  switch: 0.85,
+  open: 0.5,
+  close: 0.5,
+  switch: 0.45,
 };
 
 let ctx: AudioContext | null = null;
