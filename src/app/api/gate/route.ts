@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fail, ok, readJson, toErrorResponse } from "@/lib/server/http";
+import { clientIp } from "@/lib/server/clientIp";
 import {
   GATE_COOKIE,
   gateConfig,
@@ -15,19 +16,14 @@ const bodySchema = z.object({
   answer: z.string().trim().min(1, "先写下你的答案").max(200, "答案太长了"),
 });
 
-/** Brute-force throttle for wrong answers: 8 tries per IP per 10 minutes. */
-const WINDOW_MS = 10 * 60_000;
-const MAX_FAILURES = 8;
+/**
+ * Brute-force throttle for wrong answers: 6 tries per IP per 30 minutes.
+ * The answer may be guessable (e.g. a birthday), so keep this tight; the IP
+ * comes from clientIp() so a spoofed X-Forwarded-For cannot reset the bucket.
+ */
+const WINDOW_MS = 30 * 60_000;
+const MAX_FAILURES = 6;
 const failures = new Map<string, { count: number; resetAt: number }>();
-
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]!.trim();
-    if (first) return first;
-  }
-  return request.headers.get("x-real-ip")?.trim() || "local";
-}
 
 function tooManyFailures(ip: string, now: number): boolean {
   const entry = failures.get(ip);
@@ -69,7 +65,7 @@ export async function POST(request: Request): Promise<Response> {
     if (await verifyGateToken(readCookie(request.headers.get("cookie"), GATE_COOKIE), config)) {
       return ok({ unlocked: true });
     }
-    const ip = clientIp(request);
+    const ip = clientIp(request.headers);
     const now = Date.now();
     if (tooManyFailures(ip, now)) return fail("试错次数有点多，过几分钟再来吧", 429);
     if (!(await isAnswerAccepted(parsed.data.answer, config))) {
