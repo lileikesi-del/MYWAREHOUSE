@@ -13,8 +13,11 @@ import { NextResponse, type NextRequest } from "next/server";
  * must never be cached at the edge.
  */
 
-/** Paths that render a prerendered HTML shell. */
-const CACHED_PAGES = ["/", "/editor", "/outbox", /^\/letter\/[\w-]+$/];
+/**
+ * Paths that render a prerendered HTML shell. /editor is deliberately absent:
+ * it reads the write-gate cookie per request and must never be edge-cached.
+ */
+const CACHED_PAGES = ["/", "/outbox", /^\/letter\/[\w-]+$/];
 
 function isCacheablePage(pathname: string): boolean {
   return CACHED_PAGES.some((p) => (typeof p === "string" ? p === pathname : p.test(pathname)));

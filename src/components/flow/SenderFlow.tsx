@@ -91,6 +91,11 @@ export function SenderFlow({ initialTemplate }: { initialTemplate: CardTemplateI
       setError(null);
       setStep("sent");
     } catch (e) {
+      // The pass cookie expired while writing: go back to the gate (drafts survive).
+      if (e instanceof Error && e.message === "写信前请先通过验证") {
+        window.location.reload();
+        return;
+      }
       setError(e instanceof Error ? e.message : "寄出失败，请重试");
     } finally {
       setSending(false);

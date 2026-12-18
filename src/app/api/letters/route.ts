@@ -1,12 +1,14 @@
 import { sendLetterSchema } from "@/lib/letter/schema";
 import { getLetterRepository } from "@/lib/server/letterStore";
 import { fail, ok, readJson, toErrorResponse } from "@/lib/server/http";
+import { requireWriteGate } from "@/lib/server/writeGateGuard";
 
 /** Furthest ahead a letter may be scheduled. */
 const MAX_DELAY_MS = 366 * 86_400_000;
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    await requireWriteGate(request);
     const parsed = sendLetterSchema.safeParse(await readJson(request));
     if (!parsed.success) {
       return fail(parsed.error.issues[0]?.message ?? "请求参数不合法", 400);
