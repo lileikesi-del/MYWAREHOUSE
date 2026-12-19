@@ -5,17 +5,18 @@ import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { CARD_ASSETS } from "@/lib/cardAssets";
 import { PAPER_STOCKS } from "@/lib/card/paperStocks";
 import { settle, type ElementShape } from "@/lib/card/elementBounds";
-import { slotFont, type EditorAction, type EditorElement, type EditorState } from "@/lib/editor/editorState";
+import { isBlankSlot, slotFont, slotText, type EditorAction, type EditorElement, type EditorState } from "@/lib/editor/editorState";
 import { LIMITS, PAPER_STOCK_IDS, type FontId, type TextSlot } from "@/lib/letter/model";
 import { CARD_TEMPLATES } from "@/lib/templates";
 import type { CardTemplateId } from "@/lib/types";
 import { nanoid } from "nanoid";
 import { StickerTray } from "./StickerTray";
 import { MusicUpload } from "./MusicUpload";
+import { EggPanel } from "./EggPanel";
 
-export type Tool = "style" | "stickers" | "text" | "paper" | "music";
+export type Tool = "style" | "stickers" | "text" | "paper" | "music" | "egg";
 
-export const TOOL_LABELS: Record<Tool, string> = { style: "封面", stickers: "贴纸", text: "文字", paper: "纸张", music: "音乐" };
+export const TOOL_LABELS: Record<Tool, string> = { style: "封面", stickers: "贴纸", text: "文字", paper: "纸张", music: "音乐", egg: "彩蛋" };
 
 interface Props {
   tool: Tool;
@@ -247,6 +248,18 @@ export function ContextPanel({ tool, state, dispatch, editingSlot, onAddSticker,
               audioName={state.draft.audioName}
               audioUrl={state.draft.audioUrl}
               onChange={(audio) => dispatch({ type: "set", patch: { audioUrl: audio?.url ?? null, audioName: audio?.name ?? null } })}
+            />
+          </div>
+        </Section>
+      );
+    case "egg":
+      return (
+        <Section title="小彩蛋" hint="只藏在这一封信里的隐藏惊喜">
+          <div className="px-4 pb-4">
+            <EggPanel
+              egg={state.draft.egg ?? null}
+              hasSignature={!isBlankSlot("signature", slotText(state.draft, "signature"))}
+              onChange={(egg) => dispatch({ type: "set", patch: { egg } })}
             />
           </div>
         </Section>

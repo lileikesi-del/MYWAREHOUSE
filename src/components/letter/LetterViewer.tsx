@@ -1,19 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/templates";
 import { Music, VolumeX } from "lucide-react";
-import { ChristmasCard3D } from "@/components/ChristmasCard3D";
+import { ChristmasCard3D, type CardHandle } from "@/components/ChristmasCard3D";
 import { EnvelopeScene } from "@/components/envelope/EnvelopeScene";
 import { CARD_ASSETS } from "@/lib/cardAssets";
 import { track } from "@/lib/analytics/track";
 import { lettersApi } from "@/lib/client/lettersApi";
 import { hideChristmasLoading } from "@/lib/loadingVeil";
+import { slotAt } from "@/lib/card/slots";
 import type { PublicLetter } from "@/lib/letter/model";
+import { NO_EGG_TAPS, registerEggTap, type EggTapState } from "@/lib/letter/egg";
 import { shouldRecordOpening, viewerStage } from "@/lib/letter/viewer";
 import { useLetterMusic } from "./useLetterMusic";
 import { MailboxStage } from "./MailboxStage";
 import { LetterBackdrop } from "./LetterBackdrop";
+import { EggCrack } from "./EggCrack";
+import { EggPhotoCard } from "./EggPhotoCard";
 
 /** Longest wait we arm a timer for; beyond it the page simply asks on reload. */
 const MAX_TIMER_MS = 24 * 3600_000;
@@ -41,7 +45,51 @@ export function LetterViewer({ id }: { id: string }) {
    * → done. Only for a freshly delivered, not-yet-opened letter.
    */
   const [mailbox, setMailbox] = useState<"waiting" | "revealing" | "done">("waiting");
+  const cardRef = useRef<CardHandle | null>(null);
+  /** Easter egg: five quick taps on the sender's name landed; the crack shows. */
+  const [cracked, setCracked] = useState(false);
+  /** Easter egg: the crack was clicked; the prepared photo is out. */
+  const [eggPhotoOpen, setEggPhotoOpen] = useState(false);
+  const [eggPlaying, setEggPlaying] = useState(false);
+  const eggAudio = useRef<HTMLAudioElement | null>(null);
+  const eggTaps = useRef<EggTapState>(NO_EGG_TAPS);
+  /** When the crack appeared: the tap that opened it must not immediately click it. */
+  const crackedAt = useRef(0);
   const music = useLetterMusic(letter?.content?.audioUrl);
+
+  // Another letter starts with its secret still tucked away.
+  useEffect(() => {
+    setCracked(false);
+    setEggPhotoOpen(false);
+    setEggPlaying(false);
+    eggTaps.current = NO_EGG_TAPS;
+    crackedAt.current = 0;
+  }, [id]);
+
+  const openEggPhoto = useCallback(() => {
+    // On touch screens the fifth tap also fires a synthesized click; if the
+    // crack just appeared under that finger, let the reader see it first.
+    if (performance.now() - crackedAt.current < 500) return;
+    setEggPhotoOpen(true);
+    const el = eggAudio.current;
+    if (!el) return;
+    el.play()
+      .then(() => setEggPlaying(true))
+      .catch(() => setEggPlaying(false));
+  }, []);
+
+  const toggleEggMusic = useCallback(() => {
+    const el = eggAudio.current;
+    if (!el) return;
+    if (!el.paused) {
+      el.pause();
+      setEggPlaying(false);
+      return;
+    }
+    el.play()
+      .then(() => setEggPlaying(true))
+      .catch(() => setEggPlaying(false));
+  }, []);
 
   const load = useCallback(() => {
     lettersApi
@@ -84,10 +132,17 @@ export function LetterViewer({ id }: { id: string }) {
   if (stage === "recalled") return <Notice title="这封信被寄件人收回了" body="也许他们想再写得好一点。" />;
 
   const content = letter.content;
+  /** The easter egg travels only when both the photo and its second song are there. */
+  const egg = content?.egg && content.egg.photoSrc && content.egg.audioUrl ? content.egg : null;
   // Freshly delivered: the recipient first takes the letter out of the mailbox.
   // (Transit already has its own envelope; an earlier visit goes to the card.)
   const mailboxUp = stage === "sealed" && mailbox !== "done";
   const envelopeHidden = mailboxUp && mailbox === "waiting";
+  // Once the egg is cracked the letter's own song is off for good; the top-right
+  // button then controls the egg's second song.
+  const eggActive = cracked && egg !== null;
+  const showMusic = Boolean(content?.audioUrl || eggActive);
+  const musicOn = eggActive ? eggPlaying : music.playing;
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-[#fbfaf9] select-none">
       {/* The envelope: until the seal is broken, and right after breaking it until the
@@ -139,7 +194,27 @@ export function LetterViewer({ id }: { id: string }) {
             elements={content.elements}
             customStickers={content.customStickers}
             paper={content.paper}
+            handleRef={cardRef}
             onToggleOpen={() => setOpen((v) => !v)}
+            onCardTap={
+              egg
+                ? (at: { clientX: number; clientY: number }): boolean => {
+                    if (!open) return false;
+                    const pick = cardRef.current?.pick(at.clientX, at.clientY);
+                    if (!pick || slotAt(pick.face, pick.x, pick.y) !== "signature") return false;
+                    // A tap on the name counts toward the secret and never closes the card.
+                    if (cracked) return true;
+                    const r = registerEggTap(eggTaps.current, performance.now());
+                    eggTaps.current = r.state;
+                    if (r.triggered) {
+                      crackedAt.current = performance.now();
+                      setCracked(true);
+                      music.halt();
+                    }
+                    return true;
+                  }
+                : undefined
+            }
             onFirstFrame={() => {
               setCardReady(true);
               hideChristmasLoading();
@@ -148,20 +223,23 @@ export function LetterViewer({ id }: { id: string }) {
               if (!brokeHere) music.start();
             }}
           />
-          {content.audioUrl && (
+          {showMusic && (
             <button
               type="button"
-              aria-label={music.playing ? "关闭音乐" : "播放音乐"}
-              aria-pressed={music.playing}
-              onClick={music.toggle}
+              aria-label={musicOn ? (eggActive ? "关闭彩蛋音乐" : "关闭音乐") : "播放音乐"}
+              aria-pressed={musicOn}
+              onClick={eggActive ? toggleEggMusic : music.toggle}
               className="absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-stone-700 shadow-sm ring-1 ring-stone-200/70 backdrop-blur transition hover:bg-white"
             >
-              {music.playing ? <Music className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px] text-stone-400" />}
+              {musicOn ? <Music className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px] text-stone-400" />}
             </button>
           )}
+          {egg && cracked && open && <EggCrack card={cardRef} active={!eggPhotoOpen} onOpen={openEggPhoto} />}
         </>
       )}
+      {egg && eggPhotoOpen && <EggPhotoCard photoSrc={egg.photoSrc} onClose={() => setEggPhotoOpen(false)} />}
       {content?.audioUrl && <audio ref={music.audio} src={content.audioUrl} loop preload="auto" />}
+      {egg && <audio ref={eggAudio} src={egg.audioUrl} loop preload="auto" />}
     </main>
   );
 }

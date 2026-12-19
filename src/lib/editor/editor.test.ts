@@ -189,6 +189,14 @@ describe("draft storage", () => {
     expect(loaded && toLetterDraft(loaded)).toEqual(toLetterDraft(draft));
   });
 
+  it("keeps a half-made easter egg across a reload", () => {
+    const storage = memoryStorage();
+    const egg = { photoSrc: "", audioUrl: "/api/audio/egg.mp3", audioName: "egg.mp3" };
+    const draft = run(fresh(), { type: "set", patch: { egg } }).draft;
+    saveDraft(storage, draft);
+    expect(loadDraft(storage)?.egg).toEqual(egg);
+  });
+
   it("keeps the greeting's name across a reload, without the printed Dear", () => {
     const storage = memoryStorage();
     saveDraft(storage, run(fresh(), { type: "set-slot-text", slot: "greeting", text: "Dear 小雨," }).draft);

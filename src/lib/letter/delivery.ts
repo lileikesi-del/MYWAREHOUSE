@@ -72,6 +72,7 @@ export function toPublicLetter(letter: Letter, now: Date): PublicLetter {
           customStickers: letter.customStickers,
           audioUrl: letter.audioUrl,
           audioName: letter.audioName,
+          egg: letter.egg ?? null,
         }
       : null,
   };

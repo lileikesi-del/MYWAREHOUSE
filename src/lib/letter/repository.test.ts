@@ -43,6 +43,14 @@ describe("letter repository", () => {
     expect(stored?.deliverAt).toBe(DELIVER);
   });
 
+  it("keeps an easter egg with its letter", async () => {
+    const egg = { photoSrc: "data:image/jpeg;base64,AAAA", audioUrl: "/api/audio/egg-song.mp3", audioName: "egg.mp3" };
+    const plain = await repo.create({ ...draft, deliverAt: DELIVER }, null, T0);
+    const special = await repo.create({ ...draft, egg, deliverAt: DELIVER }, null, T0);
+    expect(plain.egg).toBeNull();
+    expect((await repo.findById(special.id))?.egg).toEqual(egg);
+  });
+
   it("files letters sent with the same outbox together, newest first", async () => {
     const first = await repo.create({ ...draft, deliverAt: DELIVER }, null, T0);
     const second = await repo.create(

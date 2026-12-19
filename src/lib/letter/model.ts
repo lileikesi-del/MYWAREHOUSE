@@ -64,6 +64,8 @@ export const LIMITS = {
   maxScale: 3,
   /** Uploaded stickers kept with one letter (each is embedded as a data URL). */
   customStickers: 8,
+  /** Largest data URL accepted for an easter-egg photo. */
+  eggPhotoDataUrl: 1_000_000,
 } as const;
 
 /** Where an element sits on its face; x/y are 0..1 of the face's size. */
@@ -86,6 +88,19 @@ export interface Seal {
   initials?: string;
 }
 
+/**
+ * A hidden surprise on one letter: the recipient taps the sender's name five
+ * times, a small crack opens there, and a photo pops out with its own song.
+ * A draft may hold it half-made (empty photo or song); sending needs both.
+ */
+export interface LetterEgg {
+  /** The popped-out photo, embedded as a data URL (compressed in the editor). */
+  photoSrc: string;
+  /** The second song, uploaded like the letter's own music. */
+  audioUrl: string;
+  audioName: string | null;
+}
+
 /** Everything the sender authors; what the editor keeps as a draft. */
 export interface LetterDraft {
   templateId: CardTemplateId;
@@ -98,6 +113,8 @@ export interface LetterDraft {
   customStickers?: CustomSticker[];
   audioUrl: string | null;
   audioName: string | null;
+  /** Optional hidden surprise for this letter only (null/absent: an ordinary letter). */
+  egg?: LetterEgg | null;
 }
 
 /** A sent letter as stored. `outboxId` is the sender's secret. */
@@ -133,6 +150,7 @@ export interface PublicLetter {
     customStickers?: CustomSticker[];
     audioUrl: string | null;
     audioName: string | null;
+    egg?: LetterEgg | null;
   } | null;
 }
 

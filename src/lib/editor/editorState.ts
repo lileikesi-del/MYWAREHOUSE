@@ -34,7 +34,7 @@ export interface EditorState {
 
 type EnvelopeFields = Pick<
   LetterDraft,
-  "templateId" | "paper" | "envelopeColor" | "seal" | "recipientName" | "audioUrl" | "audioName"
+  "templateId" | "paper" | "envelopeColor" | "seal" | "recipientName" | "audioUrl" | "audioName" | "egg"
 >;
 
 export type EditorAction =
@@ -153,6 +153,7 @@ export function createInitialDraft(templateId: CardTemplateId): EditorDraft {
     customStickers: [],
     audioUrl: null,
     audioName: null,
+    egg: null,
   };
 }
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { LIMITS, type CardElement, type Letter, type LetterDraft } from "./model";
-import { letterDraftSchema, sendLetterSchema } from "./schema";
+import { letterDraftSchema, sendLetterSchema, storedDraftSchema } from "./schema";
 import { letterStatus, resolveDeliverAt, toPublicLetter } from "./delivery";
 
 const CN_OFFSET = -480; // Date#getTimezoneOffset() in UTC+8
+const EGG_PHOTO = "data:image/jpeg;base64,AAAA";
 
 function sticker(face: CardElement["face"], i: number): CardElement {
   return { kind: "sticker", stickerId: "holly", face, x: 0.5, y: 0.5, scale: 1, rotation: 0, z: i };
@@ -102,6 +103,37 @@ describe("letterDraftSchema", () => {
     expect(sendLetterSchema.safeParse({ ...draft(), deliverAt: "tomorrow" }).success).toBe(false);
     expect(sendLetterSchema.safeParse({ ...draft(), deliverAt: "2026-12-23T16:00:00.000Z" }).success).toBe(true);
   });
+
+  it("accepts a complete easter egg on a signed letter", () => {
+    const signed = draft({
+      elements: [{ ...text("inside-right", "小林"), slot: "signature" as const }],
+      egg: { photoSrc: EGG_PHOTO, audioUrl: "/api/audio/egg-song.mp3", audioName: "egg.mp3" },
+    });
+    expect(letterDraftSchema.safeParse(signed).success).toBe(true);
+  });
+
+  it("lets a draft keep a half-made egg, but refuses to send it", () => {
+    const half = draft({ egg: { photoSrc: "", audioUrl: "", audioName: null } });
+    expect(storedDraftSchema.safeParse(half).success).toBe(true);
+    expect(letterDraftSchema.safeParse(half).success).toBe(false);
+  });
+
+  it("needs a signature to send an easter egg", () => {
+    const egg = { photoSrc: EGG_PHOTO, audioUrl: "/api/audio/egg-song.mp3", audioName: "egg.mp3" };
+    expect(letterDraftSchema.safeParse(draft({ egg })).success).toBe(false);
+    const signed = draft({ elements: [{ ...text("inside-right", "小林"), slot: "signature" as const }], egg });
+    expect(letterDraftSchema.safeParse(signed).success).toBe(true);
+  });
+
+  it("rejects an egg whose photo is not an embedded image or whose song is off-site", () => {
+    const base = {
+      elements: [{ ...text("inside-right", "小林"), slot: "signature" as const }],
+      egg: { photoSrc: EGG_PHOTO, audioUrl: "/api/audio/egg-song.mp3", audioName: "egg.mp3" },
+    };
+    expect(letterDraftSchema.safeParse(draft({ ...base, egg: { ...base.egg, photoSrc: "https://example.com/a.jpg" } })).success).toBe(false);
+    expect(letterDraftSchema.safeParse(draft({ ...base, egg: { ...base.egg, photoSrc: "data:image/jpeg;base64," + "A".repeat(LIMITS.eggPhotoDataUrl) } })).success).toBe(false);
+    expect(letterDraftSchema.safeParse(draft({ ...base, egg: { ...base.egg, audioUrl: "javascript:alert(1)" } })).success).toBe(false);
+  });
 });
 
 describe("resolveDeliverAt", () => {
@@ -179,6 +211,13 @@ describe("toPublicLetter", () => {
   it("includes the card content after delivery", () => {
     const view = toPublicLetter(letter(), new Date("2026-12-24T00:00:00Z"));
     expect(view.content?.elements).toHaveLength(2);
+  });
+
+  it("carries an easter egg to the recipient only after delivery", () => {
+    const egg = { photoSrc: EGG_PHOTO, audioUrl: "/api/audio/egg-song.mp3", audioName: "egg.mp3" };
+    const withEgg = letter({ egg });
+    expect(toPublicLetter(withEgg, new Date("2026-12-20T00:00:00Z")).content).toBeNull();
+    expect(toPublicLetter(withEgg, new Date("2026-12-24T00:00:00Z")).content?.egg).toEqual(egg);
   });
 
   it("never exposes the outbox secret", () => {

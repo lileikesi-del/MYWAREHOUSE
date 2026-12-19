@@ -70,6 +70,12 @@ export interface ChristmasCard3DProps {
   /** false: start at rest, no fly-in (taking over from the envelope, which already showed it arriving). */
   flyIn?: boolean;
   onToggleOpen?: () => void;
+  /**
+   * A tap on the open card (either page). Return true when handled: the card
+   * stays open instead of closing (the letter's easter egg counts taps on
+   * the sender's name).
+   */
+  onCardTap?: (at: { clientX: number; clientY: number }) => boolean | void;
   onOpenProgress?: (progress: number) => void;
   onReady?: () => void;
   /** The first frame with the cover on has been drawn: safe to remove whatever stood in for it. */
@@ -289,6 +295,7 @@ export function ChristmasCard3D({
   flyInKey = 0,
   flyIn = true,
   onToggleOpen,
+  onCardTap,
   onOpenProgress,
   onReady,
   onFirstFrame,
@@ -342,7 +349,7 @@ export function ChristmasCard3D({
     greetIn: flyIn ? -1 : GREET_DELAY,
   });
 
-  const callbacksRef = useRef({ onToggleOpen, onOpenProgress, onReady, onFirstFrame });
+  const callbacksRef = useRef({ onToggleOpen, onCardTap, onOpenProgress, onReady, onFirstFrame });
   const coverOnRef = useRef(false);
   const elementLayerRef = useRef<ElementLayer | null>(null);
   // Decided once per mount: a card is either an editor/letter card or a template card.
@@ -375,7 +382,7 @@ export function ChristmasCard3D({
     shapeOf: (uid) => pickApiRef.current?.shapeOf(uid) ?? null,
     lift: (uid) => pickApiRef.current?.lift(uid),
   }), []);
-  callbacksRef.current = { onToggleOpen, onOpenProgress, onReady, onFirstFrame };
+  callbacksRef.current = { onToggleOpen, onCardTap, onOpenProgress, onReady, onFirstFrame };
 
   /** Turn the view back square to the lens (after open/close or a new card). */
   const resetOrbit = () => {
@@ -917,10 +924,12 @@ export function ChristmasCard3D({
         stateRef.current.targetDragRotY = orbitBase.y;
         const local = pointerToCardLocal(e, container, camera, fb.coverMesh);
         if (stateRef.current.targetOpenProgress > 0.5) {
-          // Open card: a click anywhere on it (either page) closes it.
+          // Open card: a click anywhere on it (either page) closes it, unless
+          // the host handled the tap (e.g. counting taps on the sender's name).
           pickRay.setFromCamera(toNdc(e.clientX, e.clientY), camera);
           if (pickRay.intersectObjects(lampSurfaces(), false).length > 0) {
-            callbacksRef.current.onToggleOpen?.();
+            const handled = callbacksRef.current.onCardTap?.({ clientX: e.clientX, clientY: e.clientY }) === true;
+            if (!handled) callbacksRef.current.onToggleOpen?.();
           }
         } else if (handleCoverTap(local)) {
           // A part of the picture reacted instead of the card opening.

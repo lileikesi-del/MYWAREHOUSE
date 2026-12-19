@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import { nanoid } from "nanoid";
-import { BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff, LayoutTemplate, Music, Redo2, Sticker, Type, Undo2, ZoomIn, ZoomOut, FileText } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff, LayoutTemplate, Music, Redo2, Sparkles, Sticker, Type, Undo2, ZoomIn, ZoomOut, FileText } from "lucide-react";
 import type { CardHandle } from "@/components/ChristmasCard3D";
 import type { EditorAction, EditorState } from "@/lib/editor/editorState";
 import { PAGES, pageLabel, stepZoom, ZOOM_MAX, ZOOM_MIN, type PageId } from "@/lib/editor/pages";
@@ -113,9 +113,10 @@ export function EditorShell({ state, dispatch, initialTool = "stickers", askName
     dispatch({ type: "set-template", templateId: id });
   };
 
-  const TOOLS_WITH_MUSIC: { id: Tool | "music"; icon: typeof Sticker; label: string }[] = [
-    ...TOOLS.map((t) => ({ id: t.id as Tool | "music", icon: t.icon, label: TOOL_LABELS[t.id] })),
-    { id: "music", icon: Music, label: "音乐" },
+  const RAIL_TOOLS: { id: Tool; icon: typeof Sticker; label: string }[] = [
+    ...TOOLS.map((t) => ({ id: t.id, icon: t.icon, label: TOOL_LABELS[t.id] })),
+    { id: "music", icon: Music, label: TOOL_LABELS.music },
+    { id: "egg", icon: Sparkles, label: TOOL_LABELS.egg },
   ];
 
   return (
@@ -126,13 +127,13 @@ export function EditorShell({ state, dispatch, initialTool = "stickers", askName
             aria-label="编辑工具"
             className="order-3 flex w-full shrink-0 flex-row justify-around gap-1 border-t border-stone-200/70 px-2 py-1.5 lg:order-none lg:w-16 lg:flex-col lg:items-center lg:justify-start lg:border-r lg:border-t-0 lg:px-0 lg:py-3"
           >
-            {TOOLS_WITH_MUSIC.map(({ id, icon: Icon, label }) => {
+            {RAIL_TOOLS.map(({ id, icon: Icon, label }) => {
               const active = tool === id && !state.selected && (sheetOpen || desktop);
               return (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => pickTool(id as Tool)}
+                  onClick={() => pickTool(id)}
                   aria-pressed={active}
                   className={`flex w-12 flex-col items-center gap-1 rounded-xl py-2 text-[11px] transition ${active ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"}`}
                 >

@@ -81,6 +81,7 @@ function draftOf(input: LetterDraft): LetterDraft {
     customStickers: input.customStickers ?? [],
     audioUrl: input.audioUrl,
     audioName: input.audioName,
+    egg: input.egg ?? null,
   };
 }
 

@@ -84,6 +84,22 @@ const audioUrl = z
   .trim()
   .refine((v) => v.startsWith("/api/audio/") || v.startsWith("/uploads/"), "无效的音频路径");
 
+/**
+ * An optional easter egg. A draft may hold it half-made (photo or song still
+ * empty); sending requires both, checked in checkEggReady below.
+ */
+const eggSchema = z.object({
+  photoSrc: z
+    .string()
+    .max(LIMITS.eggPhotoDataUrl, "彩蛋照片太大了，换一张小一点的")
+    .refine((v) => v === "" || v.startsWith("data:image/"), "彩蛋照片格式不正确"),
+  audioUrl: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || v.startsWith("/api/audio/") || v.startsWith("/uploads/"), "无效的彩蛋音乐路径"),
+  audioName: z.string().trim().max(160).nullable(),
+});
+
 const draftShape = {
   templateId: z.enum(TEMPLATE_IDS),
   paper: z.enum(PAPER_STOCK_IDS),
@@ -94,6 +110,7 @@ const draftShape = {
   customStickers: z.array(customStickerSchema).max(LIMITS.customStickers, `最多上传 ${LIMITS.customStickers} 张贴纸`).optional(),
   audioUrl: audioUrl.nullable(),
   audioName: z.string().trim().max(160).nullable(),
+  egg: eggSchema.nullable().optional(),
 };
 
 function checkLimits(d: { elements: CardElement[]; customStickers?: { id: string }[] }, ctx: z.RefinementCtx): void {
@@ -131,8 +148,18 @@ function checkLimits(d: { elements: CardElement[]; customStickers?: { id: string
   }
 }
 
+/** A letter ready to send: the egg, if switched on, must be complete. */
+function checkEggReady(d: { egg?: { photoSrc: string; audioUrl: string } | null; elements: CardElement[] }, ctx: z.RefinementCtx): void {
+  const egg = d.egg;
+  if (!egg) return;
+  if (!egg.photoSrc) ctx.addIssue({ code: "custom", message: "彩蛋还需要选一张照片", path: ["egg", "photoSrc"] });
+  if (!egg.audioUrl) ctx.addIssue({ code: "custom", message: "彩蛋还需要选另一段音乐", path: ["egg", "audioUrl"] });
+  const signed = d.elements.some((e) => e.kind === "text" && e.slot === "signature" && e.text.trim() !== "");
+  if (!signed) ctx.addIssue({ code: "custom", message: "彩蛋需要先写好落款名字", path: ["egg"] });
+}
+
 /** A letter ready to send. */
-export const letterDraftSchema = z.object(draftShape).superRefine(checkLimits);
+export const letterDraftSchema = z.object(draftShape).superRefine(checkLimits).superRefine(checkEggReady);
 
 /** A draft still being made: same rules, but the recipient may be blank. */
 export const storedDraftSchema = z

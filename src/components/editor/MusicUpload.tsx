@@ -8,10 +8,20 @@ interface MusicUploadProps {
   audioName: string | null;
   audioUrl: string | null;
   onChange(audio: { url: string; name: string } | null): void;
+  /** Copy under the picker while nothing is attached yet. */
+  hint?: string;
+  /** Label on the file picker. */
+  pickLabel?: string;
 }
 
 /** Attach one song to the letter, then play, swap or remove it. */
-export function MusicUpload({ audioName, audioUrl, onChange }: MusicUploadProps) {
+export function MusicUpload({
+  audioName,
+  audioUrl,
+  onChange,
+  hint = "MP3、WAV、M4A 等，15MB 以内。朋友打开信后可以播放。",
+  pickLabel = "选择一个音频文件",
+}: MusicUploadProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -100,8 +110,8 @@ export function MusicUpload({ audioName, audioUrl, onChange }: MusicUploadProps)
 
   return (
     <div className="space-y-1.5">
-      <p className="text-[11px] text-stone-400">MP3、WAV、M4A 等，15MB 以内。朋友打开信后可以播放。</p>
-      {picker("选择一个音频文件")}
+      <p className="text-[11px] text-stone-400">{hint}</p>
+      {picker(pickLabel)}
       {error && (
         <p className="text-[11px] text-red-600">
           {error}
