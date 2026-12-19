@@ -12,6 +12,7 @@ import { hideChristmasLoading } from "@/lib/loadingVeil";
 import { slotAt } from "@/lib/card/slots";
 import type { CardElement, PublicLetter } from "@/lib/letter/model";
 import { NO_EGG_TAPS, registerEggTap, type EggTapState } from "@/lib/letter/egg";
+import { eggSongStartMs } from "@/lib/letter/eggTimeline";
 import { shouldRecordOpening, viewerStage } from "@/lib/letter/viewer";
 import { useLetterMusic } from "./useLetterMusic";
 import { MailboxStage } from "./MailboxStage";
@@ -60,42 +61,88 @@ export function LetterViewer({ id }: { id: string }) {
   const eggTaps = useRef<EggTapState>(NO_EGG_TAPS);
   /** When the crack appeared: the tap that opened it must not immediately click it. */
   const crackedAt = useRef(0);
+  /** The quiet wait between the photo settling and the second song starting. */
+  const eggSongTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const music = useLetterMusic(letter?.content?.audioUrl);
+
+  const clearEggSongTimer = useCallback(() => {
+    if (eggSongTimer.current !== null) {
+      clearTimeout(eggSongTimer.current);
+      eggSongTimer.current = null;
+    }
+  }, []);
+
+  // Leaving the page must not leave a song queued.
+  useEffect(() => clearEggSongTimer, [clearEggSongTimer]);
 
   // Another letter starts with its secret still tucked away.
   useEffect(() => {
+    clearEggSongTimer();
     setEggPhase("idle");
     setEggPhotoOpen(false);
     setEggPlaying(false);
     eggTaps.current = NO_EGG_TAPS;
     crackedAt.current = 0;
     cardRef.current?.fadeSlot("signature", 1);
-  }, [id]);
+  }, [id, clearEggSongTimer]);
+
+  const playEggAudio = useCallback(() => {
+    const el = eggAudio.current;
+    if (!el) return;
+    el.play()
+      .then(() => setEggPlaying(true))
+      .catch(() => setEggPlaying(false));
+  }, []);
 
   const openEggPhoto = useCallback(() => {
     // On touch screens the fifth tap also fires a synthesized click; if the
     // crack just appeared under that finger, let the reader see it first.
     if (performance.now() - crackedAt.current < 500) return;
     setEggPhotoOpen(true);
+    clearEggSongTimer();
     const el = eggAudio.current;
     if (!el) return;
+    // Browsers only let sound begin inside a tap: prime the element silently
+    // now so the song can start by itself once the photo has been admired.
+    el.volume = 0;
     el.play()
-      .then(() => setEggPlaying(true))
-      .catch(() => setEggPlaying(false));
-  }, []);
+      .then(() => {
+        el.pause();
+        try {
+          el.currentTime = 0;
+        } catch {
+          /* not seekable yet */
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        el.volume = 1;
+      });
+    const reducedMotion =
+      typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    eggSongTimer.current = setTimeout(() => {
+      eggSongTimer.current = null;
+      playEggAudio();
+    }, eggSongStartMs(reducedMotion));
+  }, [clearEggSongTimer, playEggAudio]);
+
+  /** Put the photo away before the song was due: nothing starts later. */
+  const closeEggPhoto = useCallback(() => {
+    clearEggSongTimer();
+    setEggPhotoOpen(false);
+  }, [clearEggSongTimer]);
 
   const toggleEggMusic = useCallback(() => {
     const el = eggAudio.current;
     if (!el) return;
+    clearEggSongTimer();
     if (!el.paused) {
       el.pause();
       setEggPlaying(false);
       return;
     }
-    el.play()
-      .then(() => setEggPlaying(true))
-      .catch(() => setEggPlaying(false));
-  }, []);
+    playEggAudio();
+  }, [clearEggSongTimer, playEggAudio]);
 
   const load = useCallback(() => {
     lettersApi
@@ -265,7 +312,7 @@ export function LetterViewer({ id }: { id: string }) {
           )}
         </>
       )}
-      {egg && eggPhotoOpen && <EggPhotoCard photoSrc={egg.photoSrc} onClose={() => setEggPhotoOpen(false)} />}
+      {egg && eggPhotoOpen && <EggPhotoCard photoSrc={egg.photoSrc} onClose={closeEggPhoto} />}
       {content?.audioUrl && <audio ref={music.audio} src={content.audioUrl} loop preload="auto" />}
       {egg && <audio ref={eggAudio} src={egg.audioUrl} loop preload="auto" />}
     </main>

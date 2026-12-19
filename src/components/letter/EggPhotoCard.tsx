@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { X } from "lucide-react";
+import { EGG_PHOTO_REVEAL_MS } from "@/lib/letter/eggTimeline";
 
 interface Props {
   photoSrc: string;
@@ -23,7 +24,14 @@ export function EggPhotoCard({ photoSrc, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <div className="egg-photo-backdrop" role="dialog" aria-modal="true" aria-label="彩蛋照片" onClick={onClose}>
+    <div
+      className="egg-photo-backdrop"
+      style={{ "--egg-reveal": `${EGG_PHOTO_REVEAL_MS}ms` } as CSSProperties}
+      role="dialog"
+      aria-modal="true"
+      aria-label="彩蛋照片"
+      onClick={onClose}
+    >
       <div className="egg-photo-frame" onClick={(e) => e.stopPropagation()}>
         <figure className="egg-photo-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}

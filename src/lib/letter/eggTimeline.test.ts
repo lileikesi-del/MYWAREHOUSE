@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { CRACK_BRANCH_MS, CRACK_GAP_MS, CRACK_MAIN_MS, EGG_DISSOLVE_MS, crackSchedule } from "./eggTimeline";
+import {
+  CRACK_BRANCH_MS,
+  CRACK_GAP_MS,
+  CRACK_MAIN_MS,
+  EGG_DISSOLVE_MS,
+  EGG_PHOTO_REVEAL_MS,
+  EGG_SONG_DELAY_MS,
+  crackSchedule,
+  eggSongStartMs,
+} from "./eggTimeline";
 
 describe("eggTimeline", () => {
   it("gives the dissolve about seven seconds before anything cracks", () => {
     expect(EGG_DISSOLVE_MS).toBe(7000);
+  });
+
+  it("waits for the photo to settle, then keeps five quiet seconds before the song", () => {
+    expect(EGG_PHOTO_REVEAL_MS).toBeGreaterThanOrEqual(1500);
+    expect(EGG_SONG_DELAY_MS).toBe(5000);
+    expect(eggSongStartMs(false)).toBe(EGG_PHOTO_REVEAL_MS + 5000);
+    // With reduced motion the photo is simply there: only the five quiet seconds remain.
+    expect(eggSongStartMs(true)).toBe(5000);
   });
 
   it("draws the crack strokes one at a time, with no overlap", () => {

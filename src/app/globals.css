@@ -557,7 +557,7 @@ body {
   background: rgba(22, 15, 10, 0.52);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
-  animation: egg-backdrop-in 240ms ease both;
+  animation: egg-backdrop-in 900ms ease both;
 }
 .egg-photo-frame {
   position: relative;
@@ -571,7 +571,7 @@ body {
     0 26px 60px rgba(12, 8, 5, 0.45),
     inset 0 0 0 1px rgba(255, 255, 255, 0.55);
   transform: rotate(-1.6deg);
-  animation: egg-photo-pop 560ms cubic-bezier(0.2, 0.9, 0.25, 1.18) both;
+  animation: egg-photo-pop var(--egg-reveal, 1900ms) cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 .egg-photo-card img {
   display: block;
@@ -598,7 +598,7 @@ body {
   color: #44403c;
   box-shadow: 0 4px 14px rgba(12, 8, 5, 0.3);
   transition: background 160ms ease, color 160ms ease;
-  animation: egg-backdrop-in 320ms 160ms ease both;
+  animation: egg-backdrop-in 600ms 1500ms ease both;
 }
 .egg-photo-close:hover {
   background: #fff;
@@ -615,14 +615,20 @@ body {
 @keyframes egg-photo-pop {
   0% {
     opacity: 0;
-    transform: translateY(8vh) scale(0.16) rotate(-10deg);
+    filter: blur(7px);
+    transform: translateY(9vh) scale(0.5) rotate(-6deg);
   }
-  62% {
+  58% {
     opacity: 1;
-    transform: translateY(0) scale(1.04) rotate(-1.2deg);
+    filter: blur(0.8px);
+  }
+  82% {
+    filter: blur(0);
+    transform: translateY(-0.4vh) scale(1.018) rotate(-1.35deg);
   }
   100% {
     opacity: 1;
+    filter: blur(0);
     transform: translateY(0) scale(1) rotate(-1.6deg);
   }
 }

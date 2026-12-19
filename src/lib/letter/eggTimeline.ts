@@ -8,6 +8,16 @@
  */
 export const EGG_DISSOLVE_MS = 7000;
 
+/** The photo rising into view behind the crack: slow enough to watch it settle. */
+export const EGG_PHOTO_REVEAL_MS = 1900;
+/** Once the photo is fully shown, the second song waits this long in silence. */
+export const EGG_SONG_DELAY_MS = 5000;
+
+/** When the second song starts, counted from the tap on the crack. */
+export function eggSongStartMs(reducedMotion: boolean): number {
+  return (reducedMotion ? 0 : EGG_PHOTO_REVEAL_MS) + EGG_SONG_DELAY_MS;
+}
+
 /** The main split drawing on its own, start to finish. */
 export const CRACK_MAIN_MS = 1600;
 /** A branch drawing on its own, start to finish. */
