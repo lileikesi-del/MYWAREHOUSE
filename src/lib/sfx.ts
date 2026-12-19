@@ -6,6 +6,8 @@
  *                  Cued by the render loop on the frame the hinge starts
  *                  moving (lib/hingeCue), so sound and swing start together.
  *   switch       - a short paper rub when another card comes to the front.
+ *   seal         - sealing wax cracking once, the moment the recipient taps it
+ *                  (rendered by scripts/sfx/wax_crack.py).
  *
  * Played through Web Audio from buffers decoded up front: an <audio>
  * element starts 50-200 ms late on phones, which is the whole swing's
@@ -19,6 +21,7 @@ export const SFX_FILES = {
   open: `${SFX_DIR}/card-open.m4a`,
   close: `${SFX_DIR}/card-close.m4a`,
   switch: `${SFX_DIR}/rub-b.m4a`,
+  seal: `${SFX_DIR}/wax-crack.wav`,
 } as const;
 
 export type SfxName = keyof typeof SFX_FILES;
@@ -27,6 +30,7 @@ const VOLUMES: Record<SfxName, number> = {
   open: 0.5,
   close: 0.5,
   switch: 0.45,
+  seal: 0.55,
 };
 
 let ctx: AudioContext | null = null;

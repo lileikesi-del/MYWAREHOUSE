@@ -25,6 +25,7 @@ import {
 } from "@/lib/studio";
 import { changeGate } from "@/lib/envelope/changeGate";
 import { isSealHit } from "@/lib/envelope/sealHit";
+import { playSfx, preloadSfx } from "@/lib/sfx";
 
 export type { EnvelopeMode };
 
@@ -142,6 +143,8 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
   useEffect(() => {
     const el = host.current;
     if (!el) return;
+    // The recipient's tap should crack the wax the same instant; have it decoded.
+    if (mode === "open") preloadSfx();
     sealHit.current = { x: 0, y: 0, r: 0 };
     const reduced = reducedMotion();
 
@@ -212,6 +215,7 @@ export function EnvelopeScene({ mode, envelopeColor, seal, coverSrc, paper = "co
         sealState = sealPressStep(sealState, { type: kind === "down" ? "press" : "release" }, reduced);
       } else if (mode === "open" && kind === "down" && sealState.stage === "sealed") {
         sealState = sealPressStep(sealState, { type: "break" }, reduced);
+        playSfx("seal");
         callbacks.current.onBreak?.();
       } else if (mode === "transit" && kind === "down") {
         wiggle = 1;
