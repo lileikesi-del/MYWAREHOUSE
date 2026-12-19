@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { applyBow, captureBendBuffers, type BendBuffers } from "@/lib/cardBend";
 import type { CanvasLike } from "@/lib/canvasFactory";
-import type { CardElement, Face } from "@/lib/letter/model";
+import type { CardElement, Face, TextSlot } from "@/lib/letter/model";
 import { MATERIAL_PRESETS } from "@/lib/reliefCore";
 import { loadStickerManifest, loadStickerSurface } from "@/lib/stickers/stickerSurface";
 import type { StickerEntry } from "@/lib/stickers/stickerManifest";
@@ -63,6 +63,8 @@ export interface ElementLayer {
    * page cannot hide it at the fold. Its order among stickers and text keeps.
    */
   lift(uid: string | null): void;
+  /** Fade the text sitting in a slot (1 = fully inked, 0 = gone); it stays laid out. */
+  fadeSlot(slot: TextSlot, opacity: number): void;
   dispose(): void;
 }
 
@@ -196,8 +198,19 @@ export function createElementLayer(
 ): ElementLayer {
   const entries = new Map<string, Entry>();
   const bends: Record<Face, number> = { "inside-left": 0, "inside-right": 0 };
+  /** Slot opacities changed by an animation (e.g. the signature dissolving). */
+  const slotOpacity = new Map<TextSlot, number>();
   let disposed = false;
   let lifted: string | null = null;
+  const applyOpacity = (entry: Entry) => {
+    if (!entry.mesh) return;
+    const slot = entry.element.kind === "text" ? entry.element.slot : undefined;
+    const opacity = slot ? (slotOpacity.get(slot) ?? 1) : 1;
+    for (const m of Array.isArray(entry.mesh.material) ? entry.mesh.material : [entry.mesh.material]) {
+      (m as THREE.MeshStandardMaterial).opacity = opacity;
+    }
+    entry.mesh.visible = opacity > 0.004;
+  };
   const applyLift = (entry: Entry) => {
     if (!entry.mesh) return;
     for (const m of Array.isArray(entry.mesh.material) ? entry.mesh.material : [entry.mesh.material]) {
@@ -253,6 +266,7 @@ export function createElementLayer(
       }
       place(entry);
       applyLift(entry);
+      applyOpacity(entry);
     } catch (error) {
       console.error("[card] element failed to load", error);
     }
@@ -317,6 +331,13 @@ export function createElementLayer(
     lift(uid) {
       lifted = uid;
       for (const entry of entries.values()) applyLift(entry);
+    },
+
+    fadeSlot(slot, opacity) {
+      slotOpacity.set(slot, Math.min(1, Math.max(0, opacity)));
+      for (const entry of entries.values()) {
+        if (entry.element.kind === "text" && entry.element.slot === slot) applyOpacity(entry);
+      }
     },
 
     shapeOf(uid) {

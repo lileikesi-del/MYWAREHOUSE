@@ -10,7 +10,7 @@ import { localToPlacement, placementToLocal } from "@/lib/card/elementLayout";
 import type { ElementShape } from "@/lib/card/elementBounds";
 import { applyPaperStock } from "@/lib/card/paperStocks";
 import type { FaceBox } from "@/lib/card/slots";
-import type { Face, PaperStock } from "@/lib/letter/model";
+import type { Face, PaperStock, TextSlot } from "@/lib/letter/model";
 import { OPEN_MAX } from "@/lib/cardBend";
 import {
   coastOrbit,
@@ -142,6 +142,8 @@ export interface CardHandle {
   shapeOf(uid: string): ElementShape | null;
   /** Draw this element over the paper while a gesture holds it; null to put it back. */
   lift(uid: string | null): void;
+  /** Fade a printed slot's ink (1 = normal, 0 = gone); used when the signature dissolves. */
+  fadeSlot(slot: TextSlot, opacity: number): void;
 }
 
 
@@ -381,6 +383,7 @@ export function ChristmasCard3D({
     projectFace: (face, box) => pickApiRef.current?.projectFace(face, box) ?? null,
     shapeOf: (uid) => pickApiRef.current?.shapeOf(uid) ?? null,
     lift: (uid) => pickApiRef.current?.lift(uid),
+    fadeSlot: (slot, opacity) => pickApiRef.current?.fadeSlot(slot, opacity),
   }), []);
   callbacksRef.current = { onToggleOpen, onCardTap, onOpenProgress, onReady, onFirstFrame };
 
@@ -753,6 +756,9 @@ export function ChristmasCard3D({
       },
       lift(uid) {
         elementLayerRef.current?.lift(uid);
+      },
+      fadeSlot(slot, opacity) {
+        elementLayerRef.current?.fadeSlot(slot, opacity);
       },
       project(uid) {
         const mesh = elementLayerRef.current?.meshes().find((m) => m.userData.uid === uid);

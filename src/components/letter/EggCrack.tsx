@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import type { CardHandle } from "@/components/ChristmasCard3D";
 import { SLOTS, SLOT_FACE } from "@/lib/card/slots";
+import { crackSchedule } from "@/lib/letter/eggTimeline";
 
 type Pt = { x: number; y: number };
 
@@ -50,6 +51,9 @@ const HIT: [number, number][] = [
   [0.4, 1.3],
 ];
 
+/** When each stroke draws: main first, then every branch in turn with a beat between. */
+const SCHEDULE = crackSchedule(BRANCHES.length);
+
 /** Bilinear map from the slot's 0..1 box onto the four projected screen corners. */
 function bilinear(corners: Pt[], u: number, v: number): Pt {
   const [tl, tr, br, bl] = corners as [Pt, Pt, Pt, Pt];
@@ -69,27 +73,50 @@ function toPath(corners: Pt[], points: [number, number][]): string {
     .join(" ");
 }
 
+const timingVars = (delayMs: number, durationMs: number) =>
+  ({ "--delay": `${delayMs}ms`, "--draw": `${durationMs}ms` }) as CSSProperties;
+
 interface Props {
   card: RefObject<CardHandle | null>;
-  /** Show the crack (the card is open and the photo is still tucked away). */
-  active: boolean;
+  /** The card is open and the photo is still tucked away: the crack is on show. */
+  visible: boolean;
+  /** Every stroke has finished: only now can the crack be clicked. */
+  ready: boolean;
+  /** The whole crack is on the card. */
+  onRevealed(): void;
   /** The crack was clicked: open the photo and its song. */
   onOpen(): void;
 }
 
 /**
  * A small crack drawn across the sender's name once the recipient taps it
- * five times. Its geometry is re-projected every frame so it rides the card's
- * breathing and tilt; clicking it calls `onOpen`.
+ * five times. It only starts after the name has dissolved; then the main split
+ * draws slowly and each offshoot follows one at a time. Its geometry is
+ * re-projected every frame so it rides the card's breathing and tilt; clicking
+ * it (once it is whole) calls `onOpen`.
  */
-export function EggCrack({ card, active, onOpen }: Props) {
+export function EggCrack({ card, visible, ready, onRevealed, onOpen }: Props) {
   const glowRef = useRef<SVGPathElement | null>(null);
   const mainRef = useRef<SVGPathElement | null>(null);
   const branchRefs = useRef<(SVGPathElement | null)[]>([]);
   const hitRef = useRef<SVGPolygonElement | null>(null);
+  const revealedRef = useRef(onRevealed);
+  revealedRef.current = onRevealed;
+
+  // Announce when the last stroke has landed. Reduced motion has no drawing
+  // animation (the CSS shows every line at once), so it is ready immediately.
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      const id = window.setTimeout(() => revealedRef.current(), 80);
+      return () => window.clearTimeout(id);
+    }
+    const id = window.setTimeout(() => revealedRef.current(), SCHEDULE.totalMs);
+    return () => window.clearTimeout(id);
+  }, []);
 
   useEffect(() => {
-    if (!active) return;
     let raf = 0;
     const tick = () => {
       const corners = card.current?.projectFace(SLOT_FACE, SLOTS.signature.box) ?? null;
@@ -120,36 +147,49 @@ export function EggCrack({ card, active, onOpen }: Props) {
     };
     tick();
     return () => cancelAnimationFrame(raf);
-  }, [active, card]);
-
-  if (!active) return null;
+  }, [card]);
 
   return (
-    <div className="egg-crack">
+    <div className="egg-crack" style={{ visibility: visible ? "visible" : "hidden" }}>
       <svg aria-hidden="true">
-        <path ref={glowRef} className="egg-crack-glow" pathLength={1} />
-        {BRANCHES.map((_, i) => (
-          <path
-            key={i}
-            ref={(el) => {
-              branchRefs.current[i] = el;
-            }}
-            className="egg-crack-line egg-crack-branch"
-            pathLength={1}
-            style={{ animationDelay: `${240 + i * 70}ms` }}
-          />
-        ))}
-        <path ref={mainRef} className="egg-crack-line" pathLength={1} />
-        <polygon
-          ref={hitRef}
-          className="egg-crack-hit"
-          role="button"
-          aria-label="点开这条裂缝"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen();
-          }}
+        <path
+          ref={glowRef}
+          className="egg-crack-glow"
+          pathLength={1}
+          style={timingVars(SCHEDULE.main.delayMs, SCHEDULE.main.durationMs)}
         />
+        {BRANCHES.map((_, i) => {
+          const t = SCHEDULE.branches[i];
+          return (
+            <path
+              key={i}
+              ref={(el) => {
+                branchRefs.current[i] = el;
+              }}
+              className="egg-crack-line egg-crack-branch"
+              pathLength={1}
+              style={timingVars(t.delayMs, t.durationMs)}
+            />
+          );
+        })}
+        <path
+          ref={mainRef}
+          className="egg-crack-line"
+          pathLength={1}
+          style={timingVars(SCHEDULE.main.delayMs, SCHEDULE.main.durationMs)}
+        />
+        {ready && visible && (
+          <polygon
+            ref={hitRef}
+            className="egg-crack-hit"
+            role="button"
+            aria-label="点开这条裂缝"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen();
+            }}
+          />
+        )}
       </svg>
     </div>
   );

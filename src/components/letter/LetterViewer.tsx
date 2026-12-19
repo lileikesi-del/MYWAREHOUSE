@@ -10,14 +10,18 @@ import { track } from "@/lib/analytics/track";
 import { lettersApi } from "@/lib/client/lettersApi";
 import { hideChristmasLoading } from "@/lib/loadingVeil";
 import { slotAt } from "@/lib/card/slots";
-import type { PublicLetter } from "@/lib/letter/model";
+import type { CardElement, PublicLetter } from "@/lib/letter/model";
 import { NO_EGG_TAPS, registerEggTap, type EggTapState } from "@/lib/letter/egg";
 import { shouldRecordOpening, viewerStage } from "@/lib/letter/viewer";
 import { useLetterMusic } from "./useLetterMusic";
 import { MailboxStage } from "./MailboxStage";
 import { LetterBackdrop } from "./LetterBackdrop";
 import { EggCrack } from "./EggCrack";
+import { EggDissolve } from "./EggDissolve";
 import { EggPhotoCard } from "./EggPhotoCard";
+
+/** How far the hidden surprise has come: idle → name dissolving → cracks drawing → whole crack. */
+type EggPhase = "idle" | "dissolving" | "cracking" | "ready";
 
 /** Longest wait we arm a timer for; beyond it the page simply asks on reload. */
 const MAX_TIMER_MS = 24 * 3600_000;
@@ -46,8 +50,9 @@ export function LetterViewer({ id }: { id: string }) {
    */
   const [mailbox, setMailbox] = useState<"waiting" | "revealing" | "done">("waiting");
   const cardRef = useRef<CardHandle | null>(null);
-  /** Easter egg: five quick taps on the sender's name landed; the crack shows. */
-  const [cracked, setCracked] = useState(false);
+  /** Easter egg: five quick taps on the sender's name landed; the name begins to dissolve. */
+  const [eggPhase, setEggPhase] = useState<EggPhase>("idle");
+  const cracked = eggPhase !== "idle";
   /** Easter egg: the crack was clicked; the prepared photo is out. */
   const [eggPhotoOpen, setEggPhotoOpen] = useState(false);
   const [eggPlaying, setEggPlaying] = useState(false);
@@ -59,11 +64,12 @@ export function LetterViewer({ id }: { id: string }) {
 
   // Another letter starts with its secret still tucked away.
   useEffect(() => {
-    setCracked(false);
+    setEggPhase("idle");
     setEggPhotoOpen(false);
     setEggPlaying(false);
     eggTaps.current = NO_EGG_TAPS;
     crackedAt.current = 0;
+    cardRef.current?.fadeSlot("signature", 1);
   }, [id]);
 
   const openEggPhoto = useCallback(() => {
@@ -134,6 +140,10 @@ export function LetterViewer({ id }: { id: string }) {
   const content = letter.content;
   /** The easter egg travels only when both the photo and its second song are there. */
   const egg = content?.egg && content.egg.photoSrc && content.egg.audioUrl ? content.egg : null;
+  /** The signature line the egg hides under (its slot text carries the font and ink). */
+  const sigEl = content?.elements.find(
+    (e): e is Extract<CardElement, { kind: "text" }> => e.kind === "text" && e.slot === "signature",
+  );
   // Freshly delivered: the recipient first takes the letter out of the mailbox.
   // (Transit already has its own envelope; an earlier visit goes to the card.)
   const mailboxUp = stage === "sealed" && mailbox !== "done";
@@ -208,7 +218,7 @@ export function LetterViewer({ id }: { id: string }) {
                     eggTaps.current = r.state;
                     if (r.triggered) {
                       crackedAt.current = performance.now();
-                      setCracked(true);
+                      setEggPhase("dissolving");
                       music.halt();
                     }
                     return true;
@@ -234,7 +244,25 @@ export function LetterViewer({ id }: { id: string }) {
               {musicOn ? <Music className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px] text-stone-400" />}
             </button>
           )}
-          {egg && cracked && open && <EggCrack card={cardRef} active={!eggPhotoOpen} onOpen={openEggPhoto} />}
+          {egg && sigEl && eggPhase === "dissolving" && (
+            <EggDissolve
+              card={cardRef}
+              text={sigEl.text}
+              font={sigEl.font}
+              ink={sigEl.ink}
+              open={open}
+              onDone={() => setEggPhase((p) => (p === "dissolving" ? "cracking" : p))}
+            />
+          )}
+          {egg && (eggPhase === "cracking" || eggPhase === "ready") && (
+            <EggCrack
+              card={cardRef}
+              visible={open && !eggPhotoOpen}
+              ready={eggPhase === "ready"}
+              onRevealed={() => setEggPhase((p) => (p === "cracking" ? "ready" : p))}
+              onOpen={openEggPhoto}
+            />
+          )}
         </>
       )}
       {egg && eggPhotoOpen && <EggPhotoCard photoSrc={egg.photoSrc} onClose={() => setEggPhotoOpen(false)} />}
