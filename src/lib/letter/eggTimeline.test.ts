@@ -15,12 +15,12 @@ describe("eggTimeline", () => {
     expect(EGG_DISSOLVE_MS).toBe(7000);
   });
 
-  it("waits for the photo to settle, then keeps five quiet seconds before the song", () => {
+  it("waits for the photo to settle, then keeps three quiet seconds before the song", () => {
     expect(EGG_PHOTO_REVEAL_MS).toBeGreaterThanOrEqual(1500);
-    expect(EGG_SONG_DELAY_MS).toBe(5000);
-    expect(eggSongStartMs(false)).toBe(EGG_PHOTO_REVEAL_MS + 5000);
-    // With reduced motion the photo is simply there: only the five quiet seconds remain.
-    expect(eggSongStartMs(true)).toBe(5000);
+    expect(EGG_SONG_DELAY_MS).toBe(3000);
+    expect(eggSongStartMs(false)).toBe(EGG_PHOTO_REVEAL_MS + 3000);
+    // With reduced motion the photo is simply there: only the three quiet seconds remain.
+    expect(eggSongStartMs(true)).toBe(3000);
   });
 
   it("draws the crack strokes one at a time, with no overlap", () => {

@@ -11,7 +11,7 @@ export const EGG_DISSOLVE_MS = 7000;
 /** The photo rising into view behind the crack: slow enough to watch it settle. */
 export const EGG_PHOTO_REVEAL_MS = 1900;
 /** Once the photo is fully shown, the second song waits this long in silence. */
-export const EGG_SONG_DELAY_MS = 5000;
+export const EGG_SONG_DELAY_MS = 3000;
 
 /** When the second song starts, counted from the tap on the crack. */
 export function eggSongStartMs(reducedMotion: boolean): number {
